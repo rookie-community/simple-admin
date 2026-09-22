@@ -1,21 +1,204 @@
+@model Admin.Web.Models.JobIndexViewModel
 @{
     ViewData["Title"] = "定时任务";
     Layout = null;
+
+    var area = new { area = "Admin" };
 }
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="utf-8">
-    <meta name="renderer" content="webkit">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="utf-8" />
+    <meta name="renderer" content="webkit" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>定时任务 - ADMIN-UI-PRO</title>
-    <link href="/lib/layui-admin/layui/css/layui.css" rel="stylesheet">
+    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/layui-logo.jpg" />
+    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
+    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
+    <link rel="stylesheet" href="~/css/site.css" />
 </head>
 <body class="layui-fluid">
+
     <div class="layui-card">
-        <div class="layui-card-header">定时任务</div>
-        <div class="layui-card-body"></div>
+        <div class="layui-card-header">
+            任务列表
+            <span class="admin-card-header-tip layui-word-aux layui-font-12">
+                调度器使用内存存储，应用重启后作业会按注册表重新播种
+            </span>
+        </div>
+
+        <div class="layui-card-body">
+            <table id="jobTable" lay-filter="jobTable"></table>
+        </div>
     </div>
+
+    <script type="text/html" id="jobTableToolbar">
+        <div class="layui-btn-container">
+            <button type="button" class="layui-btn layui-btn-sm" data-type="add">
+                <i class="layui-icon layui-icon-add-1"></i> 新增任务
+            </button>
+            <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" data-type="reload">
+                <i class="layui-icon layui-icon-refresh-3"></i> 刷新
+            </button>
+        </div>
+    </script>
+
+    <script type="text/html" id="jobRowToolbar">
+        <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="detail">
+            <i class="layui-icon layui-icon-form"></i> 查看
+        </a>
+        <a class="layui-btn layui-btn-xs" lay-event="edit">
+            <i class="layui-icon layui-icon-edit"></i> 编辑
+        </a>
+        {{# if(d.state === 'Paused'){ }}
+        <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="resume">恢复</a>
+        {{# } else { }}
+        <a class="layui-btn layui-btn-xs layui-btn-warm" lay-event="pause">暂停</a>
+        {{# } }}
+        <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="trigger">执行一次</a>
+        <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="delete">删除</a>
+    </script>
+
+    <script type="text/html" id="jobStateTpl">
+        {{# if(d.state === 'Normal'){ }}
+        <span class="layui-badge layui-bg-green">运行中</span>
+        {{# } else if(d.state === 'Paused'){ }}
+        <span class="layui-badge layui-bg-orange">已暂停</span>
+        {{# } else if(d.state === 'Blocked'){ }}
+        <span class="layui-badge">被阻塞</span>
+        {{# } else if(d.state === 'Error'){ }}
+        <span class="layui-badge">异常</span>
+        {{# } else { }}
+        <span class="layui-badge layui-bg-gray">{{ d.state || '未调度' }}</span>
+        {{# } }}
+    </script>
+
+    <script src="~/lib/layui-admin/layui/layui.js"></script>
+    <script src="~/js/admin-ui.js"></script>
+    <script>
+        layui.use(['table', 'form', 'layer'], function () {
+            var $ = layui.$;
+            var table = layui.table;
+            var layer = layui.layer;
+
+            var urls = {
+                list: '@Url.Action("GetList", "Jobs", area)',
+                create: '@Url.Action("Create", "Jobs", area)',
+                edit: '@Url.Action("Edit", "Jobs", area)',
+                detail: '@Url.Action("Detail", "Jobs", area)',
+                update: '@Url.Action("Update", "Jobs", area)',
+                pause: '@Url.Action("Pause", "Jobs", area)',
+                resume: '@Url.Action("Resume", "Jobs", area)',
+                trigger: '@Url.Action("TriggerNow", "Jobs", area)',
+                del: '@Url.Action("Delete", "Jobs", area)'
+            };
+
+            // 作业数量很少，服务端一次性返回全部，这里不做分页
+            var tableIns = table.render({
+                elem: '#jobTable',
+                id: 'jobTable',
+                url: urls.list,
+                method: 'get',
+                toolbar: '#jobTableToolbar',
+                defaultToolbar: ['filter', 'print'],
+                height: 'full-' + AdminUI.fullHeightGap($('#jobTable')),
+                page: false,
+                cellMinWidth: 90,
+                text: { none: '暂无任务，点左上角「新增任务」创建一个' },
+                cols: [[
+                    { field: 'name', title: '任务名称', minWidth: 150, templet: function (d) { return AdminUI.escapeHtml(d.name); } },
+                    { field: 'group', title: '分组', width: 110, templet: function (d) { return AdminUI.escapeHtml(d.group) || '<span class="layui-word-aux">—</span>'; } },
+                    { field: 'jobTypeDisplayName', title: '作业类型', minWidth: 130, templet: function (d) { return AdminUI.escapeHtml(d.jobTypeDisplayName || d.jobTypeName); } },
+                    { field: 'cronExpression', title: 'Cron 表达式', minWidth: 150, templet: function (d) { return '<code>' + AdminUI.escapeHtml(d.cronExpression) + '</code>'; } },
+                    { field: 'state', title: '状态', width: 100, align: 'center', templet: '#jobStateTpl' },
+                    { field: 'previousFireTime', title: '上次执行', width: 165, templet: function (d) { return AdminUI.formatDate(d.previousFireTime); } },
+                    { field: 'nextFireTime', title: '下次执行', width: 165, templet: function (d) { return AdminUI.formatDate(d.nextFireTime); } },
+                    {
+                        field: 'description', title: '说明', minWidth: 200, templet: function (d) {
+                            return AdminUI.escapeHtml(d.description) || '<span class="layui-word-aux">—</span>';
+                        }
+                    },
+                    { title: '操作', width: 360, align: 'center', fixed: 'right', toolbar: '#jobRowToolbar' }
+                ]]
+            });
+
+            function reload() {
+                tableIns.reload({ page: { curr: 1 } });
+            }
+
+            function keyOf(row) {
+                return { Name: row.name, Group: row.group };
+            }
+
+            var active = {
+                add: function () {
+                    AdminUI.openFormLayer({
+                        url: urls.create,
+                        title: '新增任务',
+                        area: ['620px', '520px'],
+                        onSaved: reload
+                    });
+                },
+
+                edit: function (row) {
+                    AdminUI.openFormLayer({
+                        url: urls.edit
+                            + '?name=' + encodeURIComponent(row.name)
+                            + (row.group ? '&group=' + encodeURIComponent(row.group) : ''),
+                        title: '编辑任务 - ' + AdminUI.escapeHtml(row.name),
+                        area: ['620px', '480px'],
+                        onSaved: reload
+                    });
+                },
+
+                detail: function (row) {
+                    AdminUI.openViewLayer({
+                        url: urls.detail
+                            + '?name=' + encodeURIComponent(row.name)
+                            + (row.group ? '&group=' + encodeURIComponent(row.group) : ''),
+                        title: '任务详情 - ' + AdminUI.escapeHtml(row.name),
+                        area: ['620px', '520px']
+                    });
+                },
+
+                pause: function (row) {
+                    AdminUI.confirm('暂停后该任务不再触发，直到你手动恢复。确定暂停「' + AdminUI.escapeHtml(row.name) + '」吗？', function () {
+                        AdminUI.post(urls.pause, keyOf(row), reload);
+                    });
+                },
+
+                resume: function (row) {
+                    AdminUI.post(urls.resume, keyOf(row), reload);
+                },
+
+                trigger: function (row) {
+                    AdminUI.confirm('立即触发一次「' + AdminUI.escapeHtml(row.name) + '」，不影响原有调度计划。继续吗？', function () {
+                        AdminUI.post(urls.trigger, keyOf(row), reload);
+                    });
+                },
+
+                delete: function (row) {
+                    AdminUI.confirm('确定删除任务「' + AdminUI.escapeHtml(row.name) + '」吗？它的触发器会一并删除。', function () {
+                        AdminUI.post(urls.del, keyOf(row), reload);
+                    });
+                },
+
+                reload: function () {
+                    reload();
+                }
+            };
+
+            $(document).on('click', '[data-type]', function () {
+                var type = $(this).data('type');
+
+                return active[type] ? active[type].call(this) : '';
+            });
+
+            table.on('tool(jobTable)', function (obj) {
+                return active[obj.event] ? active[obj.event].call(this, obj.data) : '';
+            });
+        });
+    </script>
 </body>
 </html>

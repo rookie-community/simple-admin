@@ -1,0 +1,150 @@
+@model Admin.Web.Models.UserDetailDto
+@{
+    ViewData["Title"] = "用户详情";
+    Layout = "_AdminFormLayout";
+
+    var displayName = $"{(Model.Name ?? string.Empty)} {Model.Surname ?? string.Empty}".Trim();
+}
+@* 只读弹层：由列表页以 layer.open({ type: 2 }) 打开，按钮条只有一个「关闭」。
+   A.8：Tab 化——基础信息 + 安全日志（复用 SecurityLogs 接口按用户名过滤） *@
+<div class="layui-tab layui-tab-brief" style="margin:10px 15px 0 15px;" lay-filter="userDetailTab">
+    <ul class="layui-tab-title">
+        <li class="layui-this">基础信息</li>
+        <li>安全日志</li>
+    </ul>
+    <div class="layui-tab-content" style="padding:10px 0 0 0;">
+
+        <div class="layui-tab-item layui-show">
+            <ul class="admin-detail-list">
+                <li>
+                    <label>用户名</label>
+                    <div>@Model.UserName</div>
+                </li>
+                <li>
+                    <label>姓名</label>
+                    <div>@(string.IsNullOrWhiteSpace(displayName) ? "—" : displayName)</div>
+                </li>
+                <li>
+                    <label>角色</label>
+                    <div>
+                        @if (Model.RoleNames.Count == 0)
+                        {
+                            <span class="layui-badge-rim">未分配</span>
+                        }
+                        else
+                        {
+                            @foreach (var role in Model.RoleNames)
+                            {
+                                <span class="layui-badge layui-bg-blue">@role</span>
+                            }
+                        }
+                    </div>
+                </li>
+                <li>
+                    <label>邮箱</label>
+                    <div>
+                        @(string.IsNullOrWhiteSpace(Model.Email) ? "—" : Model.Email)
+                        @if (Model.EmailConfirmed)
+                        {
+                            <span class="layui-badge layui-bg-green">已验证</span>
+                        }
+                    </div>
+                </li>
+                <li>
+                    <label>电话</label>
+                    <div>
+                        @(string.IsNullOrWhiteSpace(Model.PhoneNumber) ? "—" : Model.PhoneNumber)
+                        @if (Model.PhoneNumberConfirmed)
+                        {
+                            <span class="layui-badge layui-bg-green">已验证</span>
+                        }
+                    </div>
+                </li>
+                <li>
+                    <label>账号状态</label>
+                    <div>
+                        @if (Model.IsActive)
+                        {
+                            <span class="layui-badge layui-bg-green">已启用</span>
+                        }
+                        else
+                        {
+                            <span class="layui-badge layui-bg-gray">已停用</span>
+                        }
+                        @if (Model.LockoutEnabled)
+                        {
+                            <span class="layui-badge-rim">允许锁定</span>
+                        }
+                    </div>
+                </li>
+                <li>
+                    <label>连续失败</label>
+                    <div>@Model.AccessFailedCount 次</div>
+                </li>
+                <li>
+                    <label>锁定截止</label>
+                    <div>@(Model.LockoutEnd?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</div>
+                </li>
+                <li>
+                    <label>密码修改时间</label>
+                    <div>@(Model.LastPasswordChangeTime?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</div>
+                </li>
+                <li>
+                    <label>创建时间</label>
+                    <div>@Model.CreationTime.ToString("yyyy-MM-dd HH:mm:ss")</div>
+                </li>
+                <li>
+                    <label>最后修改时间</label>
+                    <div>@(Model.LastModificationTime?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</div>
+                </li>
+                <li>
+                    <label>内部 ID</label>
+                    <div class="layui-word-aux layui-font-12">@Model.Id</div>
+                </li>
+            </ul>
+        </div>
+
+        <div class="layui-tab-item">
+            <table id="userSecLogTable" lay-filter="userSecLogTable"></table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/admin-ui.js"></script>
+    <script>
+        layui.use(['table', 'element'], function () {
+            var table = layui.table;
+            var element = layui.element;
+            var rendered = false;
+
+            // 安全日志表按需渲染：首次切到该 Tab 时再加载
+            element.on('tab(userDetailTab)', function (data) {
+                if (data.index !== 1 || rendered) {
+                    return;
+                }
+                rendered = true;
+
+                table.render({
+                    elem: '#userSecLogTable',
+                    id: 'userSecLogTable',
+                    url: '@Url.Action("GetList", "SecurityLogs", new { area = "Admin" })',
+                    where: { userName: '@Model.UserName' },
+                    method: 'get',
+                    height: 320,
+                    page: true,
+                    limit: 10,
+                    cellMinWidth: 80,
+                    text: { none: '该用户暂无安全日志' },
+                    cols: [[
+                        { field: 'creationTime', title: '时间', width: 165, templet: function (d) { return AdminUI.formatDateTime(d.creationTime); } },
+                        { field: 'identity', title: '标识', width: 100, templet: function (d) { return AdminUI.escapeHtml(d.identity) || '—'; } },
+                        { field: 'action', title: '动作', width: 120, templet: function (d) { return AdminUI.escapeHtml(d.action) || '—'; } },
+                        { field: 'clientIpAddress', title: 'IP 地址', width: 130, templet: function (d) { return AdminUI.escapeHtml(d.clientIpAddress) || '—'; } },
+                        { field: 'correlationId', title: '关联 Id', minWidth: 160, templet: function (d) { return AdminUI.escapeHtml(d.correlationId) || '—'; } }
+                    ]]
+                });
+            });
+        });
+    </script>
+}

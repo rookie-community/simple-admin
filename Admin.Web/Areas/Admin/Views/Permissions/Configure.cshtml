@@ -1,0 +1,112 @@
+@model Admin.Web.Models.PermissionConfigureViewModel
+@{
+    ViewData["Title"] = "配置权限";
+    Layout = "_AdminFormLayout";
+
+    // 分组标题行的序号（从 0 开始），用于把「本组全选」的作用范围限定在该组内
+    var groupIndex = -1;
+
+    var providerTitle = Model.ProviderName == "U" ? "用户" : "角色";
+
+    var inheritedHint = Model.InheritedCount > 0
+        ? $"，其中 {Model.InheritedCount} 项由其它主体授予（只读）"
+        : string.Empty;
+
+    // 没有任何可变更项时（例如权限全部来自所属角色），就不该再提示"未勾选的会被回收"
+    var tailHint = new Microsoft.AspNetCore.Html.HtmlString(Model.SubmittableCount > 0
+        ? "，<span class=\"layui-font-red\">未勾选的项在保存后会被回收</span>"
+        : "，<span class=\"layui-font-red\">当前没有可变更的权限项</span>");
+}
+@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置，本页只保留一个隐藏的提交按钮 *@
+<form id="permissionForm" class="layui-form admin-permission-page" method="post"
+      action="@Url.Action("Update", "Permissions", new { area = "Admin" })">
+
+    <input type="hidden" name="ProviderName" value="@Model.ProviderName" />
+    <input type="hidden" name="ProviderKey" value="@Model.ProviderKey" />
+
+    <div class="admin-permission-header">
+        <span class="layui-badge layui-bg-blue">@providerTitle</span>
+        <strong>@Model.DisplayName</strong>
+        <span class="layui-word-aux layui-font-12">
+            共 @Model.PermissionCount 项@(inheritedHint)@tailHint
+        </span>
+    </div>
+
+    <div class="admin-permission-tree">
+        @foreach (var row in Model.Rows)
+        {
+            if (row.IsGroup)
+            {
+                groupIndex++;
+
+                @* 分组标题：勾选框只做「本组全选」，没有 name 因此不参与提交 *@
+                <div class="admin-permission-group">
+                    <input type="checkbox" lay-skin="primary" lay-filter="permissionGroupToggle"
+                           data-target-group="@groupIndex" title="@row.DisplayName"
+                           @(row.IsGroupFullyGranted ? "checked" : null) />
+                </div>
+            }
+            else
+            {
+                <div class="admin-permission-item" data-group="@groupIndex" style="padding-left: @((row.Depth - 1) * 24)px;">
+                    @if (row.IsInherited)
+                    {
+                        @* 从角色等处继承来的权限：本主体无法回收，只读展示且完全不提交 *@
+                        <input type="checkbox" lay-skin="primary" disabled checked title="@row.DisplayName" />
+                        <span class="layui-word-aux layui-font-12">继承自 @row.GrantedBy，如需取消请到来源主体上操作</span>
+                    }
+                    else if (!row.IsEditable)
+                    {
+                        @* 当前登录账号自身没有该权限，不允许转授他人：只读展示且不提交 *@
+                        <input type="checkbox" lay-skin="primary" disabled @(row.IsGranted ? "checked" : null) title="@row.DisplayName" />
+                        <span class="layui-word-aux layui-font-12">当前账号无权管理</span>
+                    }
+                    else
+                    {
+                        @* 下标由控制器保证连续（只给可提交的项编号），此处直接使用 *@
+                        <input type="hidden" name="Permissions[@row.Index].Name" value="@row.Name" />
+
+                        @* 勾选框在前、false 兜底在后，服务端取第一个值，未勾选时才落到 false *@
+                        <input type="checkbox" name="Permissions[@row.Index].IsGranted" value="true" lay-skin="primary"
+                               title="@row.DisplayName" @(row.IsGranted ? "checked" : null) />
+                        <input type="hidden" name="Permissions[@row.Index].IsGranted" value="false" />
+                    }
+                </div>
+            }
+        }
+    </div>
+
+    @* 隐藏提交按钮：父页面点「保存」时触发 *@
+    <div class="layui-hide">
+        <button type="button" class="layui-btn" lay-submit lay-filter="permissionFormSubmit" id="permissionFormSubmit">提交</button>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        layui.use(['form'], function () {
+            var $ = layui.$;
+            var form = layui.form;
+
+            form.render('checkbox');
+
+            // 「本组全选」：只切换当前分组下的勾选框；不可修改的项保持原状。
+            // 直接同步 layui 的样式类，避免 form.render 反复渲染出重复的复选框外壳。
+            form.on('checkbox(permissionGroupToggle)', function (data) {
+                var group = $(data.elem).data('targetGroup');
+                var checked = data.elem.checked;
+
+                $('.admin-permission-item[data-group="' + group + '"]').each(function () {
+                    var checkbox = $(this).find('input[type="checkbox"]')[0];
+
+                    if (!checkbox || checkbox.disabled) {
+                        return;
+                    }
+
+                    checkbox.checked = checked;
+                    $(this).find('.layui-form-checkbox')[checked ? 'addClass' : 'removeClass']('layui-form-checked');
+                });
+            });
+        });
+    </script>
+}

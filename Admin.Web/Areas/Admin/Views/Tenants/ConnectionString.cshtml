@@ -1,0 +1,36 @@
+@model Admin.Web.Models.TenantConnectionStringFormDto
+@{
+    ViewData["Title"] = "租户连接串";
+    Layout = "_AdminFormLayout";
+}
+
+@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置，本页只保留一个隐藏的提交按钮 *@
+<form id="tenantConnectionForm" class="layui-form" method="post"
+      action="@Url.Action("SaveConnectionString", "Tenants", new { area = "Admin" })">
+
+    <input type="hidden" name="Id" value="@Model.Id" />
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">租户</label>
+        <div class="layui-input-block">
+            <div class="layui-word-aux" style="padding-top: 8px;">@Model.Name</div>
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">默认连接串</label>
+        <div class="layui-input-block">
+            <textarea name="ConnectionString" class="layui-textarea" rows="5" autocomplete="off"
+                      placeholder="留空表示使用共享数据库">@Model.ConnectionString</textarea>
+            <div class="layui-word-aux layui-font-12">
+                仅支持 SQL Server 连接串；保存后该租户后续请求即切换到独立数据库。
+                清空并保存将回退到主机数据库。
+            </div>
+        </div>
+    </div>
+
+    @* 隐藏提交按钮：父页面点「保存」时触发，先跑本页校验再抛出 submit 事件 *@
+    <div class="layui-form-item layui-hide">
+        <button type="button" class="layui-btn" lay-submit lay-filter="tenantConnectionFormSubmit" id="tenantConnectionFormSubmit">提交</button>
+    </div>
+</form>

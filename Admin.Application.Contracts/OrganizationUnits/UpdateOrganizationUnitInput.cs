@@ -21,6 +21,11 @@ namespace Admin.OrganizationUnits
         public string DisplayName { get; set; } = string.Empty;
 
         /// <summary>
+        /// 上级机构Id；null 表示移动到顶级。与原值一致时不触发移动。
+        /// </summary>
+        public Guid? ParentId { get; set; }
+
+        /// <summary>
         /// 排序号
         /// </summary>
         public int SortOrder { get; set; }

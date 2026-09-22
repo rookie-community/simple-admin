@@ -1,0 +1,171 @@
+@model Admin.Web.Models.ClaimTypeIndexViewModel
+@{
+    ViewData["Title"] = "声明类型";
+    Layout = null;
+
+    var area = new { area = "Admin" };
+    var canManage = Model.CanManage;
+}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="renderer" content="webkit" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>声明类型 - ADMIN-UI-PRO</title>
+    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/layui-logo.jpg" />
+    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
+    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
+    <link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body class="layui-fluid">
+
+    <div class="layui-card">
+        <div class="layui-form layui-card-header layuiadmin-card-header-auto">
+            <div class="layui-form-item">
+                <div class="layui-inline">
+                    <label class="layui-form-label">关键字</label>
+                    <div class="layui-input-inline">
+                        <input type="text" name="Filter" class="layui-input" autocomplete="off" placeholder="按声明名称筛选" />
+                    </div>
+                </div>
+                <div class="layui-inline">
+                    <button class="layui-btn" lay-submit lay-filter="claimTypeSearch">
+                        <i class="layui-icon layui-icon-search"></i> 搜索
+                    </button>
+                    <button type="button" class="layui-btn layui-btn-primary" data-type="reset">
+                        <i class="layui-icon layui-icon-refresh"></i> 重置
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="layui-card-body">
+            <table id="claimTypeTable" lay-filter="claimTypeTable"></table>
+        </div>
+    </div>
+
+    <script type="text/html" id="claimTypeToolbar">
+        <div class="layui-btn-container">
+            @if (canManage)
+            {
+                <button type="button" class="layui-btn layui-btn-sm" data-type="create">
+                    <i class="layui-icon layui-icon-add-1"></i> 新增
+                </button>
+            }
+            <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" data-type="reload">
+                <i class="layui-icon layui-icon-refresh-3"></i> 刷新
+            </button>
+        </div>
+    </script>
+
+    <script type="text/html" id="claimTypeRowToolbar">
+        @if (canManage)
+        {
+            <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="edit">
+                <i class="layui-icon layui-icon-edit"></i> 编辑
+            </a>
+            <a class="layui-btn layui-btn-xs layui-btn-danger {{ d.isStatic ? 'layui-btn-disabled' : '' }}" lay-event="delete">
+                <i class="layui-icon layui-icon-delete"></i> 删除
+            </a>
+        }
+        else
+        {
+            <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="edit">
+                <i class="layui-icon layui-icon-form"></i> 详情
+            </a>
+        }
+    </script>
+
+    <script type="text/html" id="claimTypeFlagsTpl">
+        {{# if(d.isStatic){ }}<span class="layui-badge layui-bg-gray">内置</span>{{# } }}
+        {{# if(d.required){ }}<span class="layui-badge layui-bg-orange">必填</span>{{# } }}
+    </script>
+
+    <script src="~/lib/layui-admin/layui/layui.js"></script>
+    <script src="~/js/admin-ui.js"></script>
+    <script>
+        layui.use(['table', 'form', 'layer'], function () {
+            var $ = layui.$;
+            var table = layui.table;
+            var form = layui.form;
+
+            var canManage = @((canManage ? "true" : "false"));
+            var urls = {
+                list: '@Url.Action("GetList", "ClaimTypes", area)',
+                create: '@Url.Action("Create", "ClaimTypes", area)',
+                edit: '@Url.Action("Edit", "ClaimTypes", area)',
+                remove: '@Url.Action("Delete", "ClaimTypes", area)'
+            };
+
+            var tableIns = table.render({
+                elem: '#claimTypeTable',
+                id: 'claimTypeTable',
+                url: urls.list,
+                method: 'get',
+                toolbar: '#claimTypeToolbar',
+                defaultToolbar: ['filter'],
+                height: 'full-' + AdminUI.fullHeightGap($('#claimTypeTable')),
+                page: true,
+                limit: 10,
+                limits: [10, 20, 50, 100],
+                cellMinWidth: 90,
+                text: { none: '暂无数据' },
+                cols: [[
+                    { field: 'name', title: '名称', width: 220, templet: function (d) { return AdminUI.escapeHtml(d.name); } },
+                    { field: 'valueType', title: '值类型', width: 110, align: 'center', templet: function (d) { return AdminUI.escapeHtml(d.valueType) || 'String'; } },
+                    { field: 'flags', title: '标记', width: 150, align: 'center', templet: '#claimTypeFlagsTpl' },
+                    { field: 'description', title: '描述', minWidth: 240, templet: function (d) { return AdminUI.escapeHtml(d.description) || '<span class="layui-word-aux">—</span>'; } },
+                    { title: '操作', width: 160, align: 'center', fixed: 'right', toolbar: '#claimTypeRowToolbar' }
+                ]]
+            });
+
+            form.on('submit(claimTypeSearch)', function (data) {
+                tableIns.reload({ where: data.field, page: { curr: 1 } });
+                return false;
+            });
+
+            function openForm(title, url) {
+                AdminUI.openFormLayer({
+                    url: url,
+                    title: title,
+                    area: ['560px', '520px'],
+                    onSaved: function () { tableIns.reload(); }
+                });
+            }
+
+            table.on('tool(claimTypeTable)', function (obj) {
+                var data = obj.data;
+
+                if (obj.event === 'edit') {
+                    openForm(data.isStatic ? '内置声明（仅查看）' : '编辑声明类型', urls.edit + '?id=' + encodeURIComponent(data.id));
+                } else if (obj.event === 'delete') {
+                    if (data.isStatic) {
+                        layui.layer.msg('内置声明类型不可删除', { icon: 2 });
+                        return;
+                    }
+
+                    AdminUI.confirm('确定删除声明类型「' + AdminUI.escapeHtml(data.name) + '」吗？该声明在用户/角色上的取值会一并清理。', function () {
+                        AdminUI.post(urls.remove, { id: data.id }, function () { tableIns.reload(); });
+                    });
+                }
+            });
+
+            $(document).on('click', '[data-type]', function () {
+                var type = $(this).data('type');
+
+                if (type === 'reload') {
+                    tableIns.reload();
+                } else if (type === 'reset') {
+                    $('#claimTypeTable').closest('.layui-card').find('input, select').val('');
+                    form.render('select');
+                    tableIns.reload({ where: {}, page: { curr: 1 } });
+                } else if (type === 'create' && canManage) {
+                    openForm('新增声明类型', urls.create);
+                }
+            });
+        });
+    </script>
+</body>
+</html>

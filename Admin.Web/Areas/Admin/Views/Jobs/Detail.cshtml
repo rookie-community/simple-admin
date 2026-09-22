@@ -1,0 +1,92 @@
+@model JobDto
+@{
+    ViewData["Title"] = "任务详情";
+    Layout = "_AdminFormLayout";
+
+    var stateText = Model.State switch
+    {
+        "Normal" => "运行中",
+        "Paused" => "已暂停",
+        "Blocked" => "被阻塞",
+        "Complete" => "已完成",
+        "Error" => "异常",
+        _ => "未调度"
+    };
+}
+@* 只读弹层：由列表页以 layer.open({ type: 2 }) 打开，按钮条只有一个「关闭」 *@
+<ul class="admin-detail-list">
+    <li>
+        <label>任务名称</label>
+        <div>@Model.Name</div>
+    </li>
+    <li>
+        <label>任务分组</label>
+        <div>@Model.Group</div>
+    </li>
+    <li>
+        <label>作业类型</label>
+        <div>
+            @Model.JobTypeDisplayName
+            <div class="layui-word-aux layui-font-12">@Model.JobTypeName</div>
+        </div>
+    </li>
+    <li>
+        <label>状态</label>
+        <div>
+            @if (Model.State == "Normal")
+            {
+                <span class="layui-badge layui-bg-green">@stateText</span>
+            }
+            else if (Model.State == "Paused")
+            {
+                <span class="layui-badge layui-bg-orange">@stateText</span>
+            }
+            else
+            {
+                <span class="layui-badge layui-bg-gray">@stateText</span>
+            }
+            @if (Model.DisallowConcurrent)
+            {
+                <span class="layui-badge-rim">禁止并发</span>
+            }
+        </div>
+    </li>
+    <li>
+        <label>Cron 表达式</label>
+        <div>
+            @if (string.IsNullOrWhiteSpace(Model.CronExpression))
+            {
+                <span class="layui-word-aux">—（非 Cron 触发器）</span>
+            }
+            else
+            {
+                <code>@Model.CronExpression</code>
+            }
+        </div>
+    </li>
+    <li>
+        <label>触发器</label>
+        <div>@(string.IsNullOrWhiteSpace(Model.TriggerName) ? "—" : Model.TriggerName)</div>
+    </li>
+    <li>
+        <label>上次执行</label>
+        <div>@(Model.PreviousFireTime?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</div>
+    </li>
+    <li>
+        <label>下次执行</label>
+        <div>@(Model.NextFireTime?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</div>
+    </li>
+    <li>
+        <label>任务说明</label>
+        <div>@(string.IsNullOrWhiteSpace(Model.Description) ? "—" : Model.Description)</div>
+    </li>
+</ul>
+
+<div class="layui-card" style="margin-top: 15px;">
+    <div class="layui-card-body">
+        <div class="layui-word-aux layui-font-12">
+            暂停 / 恢复 / 立即执行 / 删除都在列表页的行操作里完成；
+            调度器当前使用内存存储，应用重启后任务会按作业注册表重新播种。
+        </div>
+    </div>
+</div>

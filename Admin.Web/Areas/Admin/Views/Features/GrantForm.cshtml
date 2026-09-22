@@ -1,0 +1,76 @@
+@model Admin.Web.Models.FeatureGrantViewModel
+@inject Microsoft.Extensions.Localization.IStringLocalizer<Admin.Localization.AdminResource> L
+@using Volo.Abp.FeatureManagement
+@using Volo.Abp.Validation.StringValues
+@{
+    // 功能授权弹层（iframe 子页）：C-2 范式——本页【无可见保存按钮】，
+    // 「保存 / 取消」按钮条由列表页 AdminUI.openFormLayer 配置，仅保留隐藏提交按钮。
+    ViewData["Title"] = L["Features:GrantTitle"].Value;
+    Layout = "_AdminFormLayout";
+
+    var featureIndex = 0;
+}
+<form id="featureGrantForm" class="layui-form" method="post"
+      action="@Url.Action("SaveGrant", "Features", new { area = "Admin" })">
+
+    <input type="hidden" name="TenantId" value="@Model.TenantId" />
+
+    @if (!Model.Groups.Any())
+    {
+        <div class="layui-form-item">
+            <div class="layui-input-block layui-word-aux" style="padding-top: 8px;">
+                @L["Features:NoFeatures"].Value
+            </div>
+        </div>
+    }
+
+    @foreach (var group in Model.Groups)
+    {
+        <div class="layui-form-item">
+            <label class="layui-form-label" style="width: 100%; text-align: left; font-weight: bold; padding-left: 0;">
+                @group.DisplayName
+            </label>
+        </div>
+
+        @foreach (var feature in group.Features)
+        {
+            var isToggle = feature.ValueType is ToggleStringValueType;
+            var isChecked = string.Equals(feature.Value, "true", StringComparison.OrdinalIgnoreCase);
+            var index = featureIndex;
+            featureIndex++;
+
+            <div class="layui-form-item">
+                <div class="layui-input-block" style="margin-left: 0; padding-left: 5px;">
+                    @if (isToggle)
+                    {
+                        <input type="hidden" name="Features[@index].Name" value="@feature.Name" />
+                        <input type="checkbox" name="Features[@index].IsSelected" value="true"
+                               lay-skin="switch" lay-text="ON|OFF"
+                               lay-filter="featureGrantSwitch" @(isChecked ? "checked" : "") />
+                        <span style="margin-left: 8px;">@feature.DisplayName</span>
+                    }
+                    else
+                    {
+                        // 非布尔型功能本期不在 Web 端开放开关（避免误写值），只展示当前值
+                        <span class="layui-word-aux">
+                            @feature.DisplayName：
+                            @string.Format(L["Features:GrantNotSupported"].Value, feature.Value ?? "—")
+                        </span>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(feature.Description))
+                    {
+                        <div class="layui-word-aux layui-font-12" style="padding-left: 5px;">
+                            @feature.Description
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    }
+
+    @* 隐藏提交按钮：父页面点「保存」时触发，先跑本页校验再抛出 submit 事件 *@
+    <div class="layui-form-item layui-hide">
+        <button type="button" class="layui-btn" lay-submit lay-filter="featureGrantFormSubmit" id="featureGrantFormSubmit">提交</button>
+    </div>
+</form>

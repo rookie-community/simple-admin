@@ -1,0 +1,215 @@
+@using Volo.Abp.Auditing
+@model AuditLogDto
+@{
+    ViewData["Title"] = "审计日志详情";
+    Layout = "_AdminFormLayout";
+
+    var hasException = !string.IsNullOrWhiteSpace(Model.Exceptions);
+    var statusClass = Model.HttpStatusCode >= 400 ? "layui-bg-red" : "layui-bg-green";
+
+    // 长文本截断展示（完整值放 title 悬浮提示），Razor 输出自动做 HTML 转义
+    static string Clip(string? value, int maxLength = 64)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        return value.Length <= maxLength ? value : value.Substring(0, maxLength) + "…";
+    }
+
+    // 变更类型 → 徽标颜色：Created=绿 / Updated=橙黄 / Deleted=红，其余灰
+    static string ChangeTypeBadgeClass(EntityChangeType changeType)
+    {
+        return changeType switch
+        {
+            EntityChangeType.Created => "layui-bg-green",
+            EntityChangeType.Updated => "layui-bg-orange",
+            EntityChangeType.Deleted => "layui-bg-red",
+            _ => "layui-bg-gray"
+        };
+    }
+
+    static string ChangeTypeText(EntityChangeType changeType)
+    {
+        return changeType switch
+        {
+            EntityChangeType.Created => "新增",
+            EntityChangeType.Updated => "修改",
+            EntityChangeType.Deleted => "删除",
+            _ => changeType.ToString()
+        };
+    }
+}
+@* 只读弹层：由列表页以 layer.open({ type: 2 }) 打开，按钮条只有一个「关闭」 *@
+<ul class="admin-detail-list">
+    <li>
+        <label>执行时间</label>
+        <div>@Model.ExecutionTime.ToString("yyyy-MM-dd HH:mm:ss")</div>
+    </li>
+    <li>
+        <label>请求</label>
+        <div>
+            <span class="layui-badge layui-bg-blue">@Model.HttpMethod</span>
+            <span class="layui-badge @statusClass">@Model.HttpStatusCode</span>
+            <span>@Model.Url</span>
+        </div>
+    </li>
+    <li>
+        <label>耗时</label>
+        <div>@Model.ExecutionDuration ms</div>
+    </li>
+    <li>
+        <label>操作人</label>
+        <div>
+            @if (string.IsNullOrWhiteSpace(Model.UserName))
+            {
+                <span class="layui-word-aux">匿名（未登录）</span>
+            }
+            else
+            {
+                <span>@Model.UserName</span>
+                <span class="layui-word-aux layui-font-12">@Model.UserId</span>
+            }
+        </div>
+    </li>
+    <li>
+        <label>客户端</label>
+        <div>
+            @(string.IsNullOrWhiteSpace(Model.ClientIpAddress) ? "—" : Model.ClientIpAddress)
+            @if (!string.IsNullOrWhiteSpace(Model.ClientName))
+            {
+                <span class="layui-badge-rim">@Model.ClientName</span>
+            }
+        </div>
+    </li>
+    <li>
+        <label>应用名称</label>
+        <div>@(string.IsNullOrWhiteSpace(Model.ApplicationName) ? "—" : Model.ApplicationName)</div>
+    </li>
+    <li>
+        <label>浏览器</label>
+        <div class="layui-font-12">@(string.IsNullOrWhiteSpace(Model.BrowserInfo) ? "—" : Model.BrowserInfo)</div>
+    </li>
+    @if (!string.IsNullOrWhiteSpace(Model.Comments))
+    {
+        <li>
+            <label>备注</label>
+            <div>@Model.Comments</div>
+        </li>
+    }
+    <li>
+        <label>异常</label>
+        <div>
+            @if (hasException)
+            {
+                <span class="layui-badge">发生异常</span>
+            }
+            else
+            {
+                <span class="layui-badge layui-bg-green">正常</span>
+            }
+        </div>
+    </li>
+</ul>
+
+@if (hasException)
+{
+    <div class="layui-card" style="margin-top: 15px;">
+        <div class="layui-card-header">异常堆栈</div>
+        <div class="layui-card-body">
+            <div class="admin-detail-code">@Model.Exceptions</div>
+        </div>
+    </div>
+}
+
+<div class="layui-card" style="margin-top: 15px;">
+    <div class="layui-card-header">
+        方法调用（@Model.Actions.Count）
+        <span class="admin-card-header-tip layui-word-aux layui-font-12">一次请求期间经过的应用服务调用</span>
+    </div>
+    <div class="layui-card-body">
+        @if (Model.Actions.Count == 0)
+        {
+            <div class="layui-word-aux">本次请求没有记录到应用服务调用。</div>
+        }
+        else
+        {
+            @foreach (var action in Model.Actions)
+            {
+                <div class="admin-detail-action">
+                    <div class="admin-detail-action-title">
+                        <span class="layui-badge layui-bg-cyan">@action.ServiceName</span>
+                        <strong>@action.MethodName</strong>
+                        <span class="layui-word-aux layui-font-12">
+                            @action.ExecutionTime.ToString("HH:mm:ss") · @action.ExecutionDuration ms
+                        </span>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(action.Parameters))
+                    {
+                        <div class="admin-detail-code">@action.Parameters</div>
+                    }
+                </div>
+            }
+        }
+    </div>
+</div>
+
+<div class="layui-card" style="margin-top: 15px;">
+    <div class="layui-card-header">
+        实体变更（@Model.EntityChanges.Count）
+        <span class="admin-card-header-tip layui-word-aux layui-font-12">本次请求期间被实体历史审计跟踪的实体改动（含属性级原值 / 新值）</span>
+    </div>
+    <div class="layui-card-body">
+        @if (Model.EntityChanges.Count == 0)
+        {
+            <div class="layui-word-aux">本次请求没有实体变更记录。</div>
+        }
+        else
+        {
+            @foreach (var change in Model.EntityChanges)
+            {
+                <div class="admin-detail-action">
+                    <div class="admin-detail-action-title">
+                        <span class="layui-badge @ChangeTypeBadgeClass(change.ChangeType)">@ChangeTypeText(change.ChangeType)</span>
+                        <strong title="@change.EntityTypeFullName">@Clip(change.EntityTypeFullName, 60)</strong>
+                        <span class="layui-word-aux layui-font-12">
+                            Id：@change.EntityId · @change.ChangeTime.ToString("HH:mm:ss")
+                        </span>
+                    </div>
+                    @if (change.PropertyChanges.Count == 0)
+                    {
+                        <div class="layui-word-aux layui-font-12">该实体没有属性级变更明细。</div>
+                    }
+                    else
+                    {
+                        <table class="layui-table" style="margin: 5px 0;">
+                            <colgroup>
+                                <col width="26%">
+                                <col width="37%">
+                                <col width="37%">
+                            </colgroup>
+                            <thead>
+                                <tr>
+                                    <th>属性</th>
+                                    <th>原值</th>
+                                    <th>新值</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var prop in change.PropertyChanges)
+                                {
+                                    <tr>
+                                        <td title="@prop.PropertyTypeFullName">@Clip(prop.PropertyName, 40)</td>
+                                        <td title="@prop.OriginalValue">@Clip(prop.OriginalValue)</td>
+                                        <td title="@prop.NewValue">@Clip(prop.NewValue)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            }
+        }
+    </div>
+</div>

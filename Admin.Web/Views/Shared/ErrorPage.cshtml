@@ -1,0 +1,15 @@
+@model string
+@{
+    // 表单页 / 列表页渲染失败时的友好提示页（由控制器基类的 ExecuteViewAsync 返回）
+    ViewData["Title"] = "操作未完成";
+    Layout = "_AdminFormLayout";
+}
+<div class="layui-card">
+    <div class="layui-card-header">操作未完成</div>
+    <div class="layui-card-body">
+        <p class="layui-font-red" style="margin-bottom: 15px;">
+            <i class="layui-icon layui-icon-close-fill"></i> @Model
+        </p>
+        <p class="layui-word-aux layui-font-12">可以关闭本窗口后刷新列表重试。</p>
+    </div>
+</div>

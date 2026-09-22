@@ -1,8 +1,8 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
-using Volo.Abp.Identity;
 
 namespace Admin.OrganizationUnits
 {
@@ -27,7 +27,7 @@ namespace Admin.OrganizationUnits
         Task<OrganizationUnitDto> CreateAsync(CreateOrganizationUnitInput input);
 
         /// <summary>
-        /// 更新组织单元
+        /// 更新组织单元（改名 / 调整上级）
         /// </summary>
         Task<OrganizationUnitDto> UpdateAsync(UpdateOrganizationUnitInput input);
 
@@ -37,33 +37,43 @@ namespace Admin.OrganizationUnits
         Task DeleteAsync(Guid id);
 
         /// <summary>
-        /// 获取组织单元成员列表
+        /// 获取组织单元已有的成员（用户）
         /// </summary>
-        Task<PagedResultDto<IdentityUserDto>> GetUsersAsync(GetOrganizationUnitUsersInput input);
+        Task<PagedResultDto<OrganizationUnitMemberDto>> GetUsersAsync(GetOrganizationUnitMembersInput input);
 
         /// <summary>
-        /// 添加成员到组织单元
+        /// 获取尚未加入该组织单元的成员（用于「添加成员」选择器）
         /// </summary>
-        Task AddUserAsync(Guid organizationUnitId, Guid userId);
+        Task<PagedResultDto<OrganizationUnitMemberDto>> GetUnaddedUsersAsync(GetOrganizationUnitMembersInput input);
 
         /// <summary>
-        /// 从组织单元移除成员
+        /// 批量添加成员到组织单元
         /// </summary>
-        Task RemoveUserAsync(Guid organizationUnitId, Guid userId);
+        Task AddUsersAsync(UpdateOrganizationUnitMembersInput input);
 
         /// <summary>
-        /// 获取组织单元角色列表
+        /// 批量从组织单元移除成员
         /// </summary>
-        Task<PagedResultDto<IdentityRoleDto>> GetRolesAsync(GetOrganizationUnitRolesInput input);
+        Task RemoveUsersAsync(UpdateOrganizationUnitMembersInput input);
 
         /// <summary>
-        /// 添加角色到组织单元
+        /// 获取组织单元已有的角色
         /// </summary>
-        Task AddRoleAsync(Guid organizationUnitId, Guid roleId);
+        Task<PagedResultDto<OrganizationUnitRoleItemDto>> GetRolesAsync(GetOrganizationUnitMembersInput input);
 
         /// <summary>
-        /// 从组织单元移除角色
+        /// 获取尚未加入该组织单元的角色（用于「添加角色」选择器）
         /// </summary>
-        Task RemoveRoleAsync(Guid organizationUnitId, Guid roleId);
+        Task<PagedResultDto<OrganizationUnitRoleItemDto>> GetUnaddedRolesAsync(GetOrganizationUnitMembersInput input);
+
+        /// <summary>
+        /// 批量添加角色到组织单元
+        /// </summary>
+        Task AddRolesAsync(UpdateOrganizationUnitMembersInput input);
+
+        /// <summary>
+        /// 批量从组织单元移除角色
+        /// </summary>
+        Task RemoveRolesAsync(UpdateOrganizationUnitMembersInput input);
     }
 }

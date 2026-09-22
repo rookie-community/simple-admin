@@ -1,25 +1,64 @@
 ﻿@model ErrorViewModel
 @{
-    ViewData["Title"] = "Error";
+    // 通用错误页（/Home/Error）。
+    // 刻意做成自包含文档：错误可能发生在后台外壳不可用时，页面不能依赖视图组件与登录态。
+    // 必须 Layout = null —— Views/_ViewStart.cshtml 默认套 Views/Shared/_Layout.cshtml（Bootstrap 脚手架布局），
+    // 否则会二次包裹导致双导航栏、layui 被塞进 div.container、两套 CSS 冲突。
+    ViewData["Title"] = "出错了";
+    Layout = null;
 }
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="renderer" content="webkit" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>出错了 - ADMIN-UI-PRO</title>
+    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/layui-logo.jpg" />
+    @* 仅依赖样式，不引 JS：即使资源未加载，下方关键信息也有内联样式兜底可读 *@
+    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
+    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
+    <link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body>
 
-<h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
+    <div style="max-width: 720px; margin: 80px auto; padding: 0 16px;">
 
-@if (Model.ShowRequestId)
-{
-    <p>
-        <strong>Request ID:</strong> <code>@Model.RequestId</code>
-    </p>
-}
+        <div class="layui-card">
+            <div class="layui-card-header">
+                <i class="layui-icon layui-icon-face-cry"></i> 出错了
+            </div>
+            <div class="layui-card-body">
 
-<h3>Development Mode</h3>
-<p>
-    Swapping to <strong>Development</strong> environment will display more detailed information about the error that occurred.
-</p>
-<p>
-    <strong>The Development environment shouldn't be enabled for deployed applications.</strong>
-    It can result in displaying sensitive information from exceptions to end users.
-    For local debugging, enable the <strong>Development</strong> environment by setting the <strong>ASPNETCORE_ENVIRONMENT</strong> environment variable to <strong>Development</strong>
-    and restarting the app.
-</p>
+                <p style="font-size: 14px; color: #5f5f5f; line-height: 22px; margin-bottom: 16px;">
+                    页面处理请求时发生了未预期的错误，请稍后重试。若问题持续出现，请联系系统管理员。
+                </p>
+
+                @if (Model.ShowRequestId)
+                {
+                    <p class="layui-word-aux layui-font-12" style="margin-bottom: 20px;">
+                        请求编号：<code style="background: #f2f2f2; padding: 2px 6px; border-radius: 2px;">@Model.RequestId</code>
+                    </p>
+                }
+
+                <div>
+                    <a href="/" class="layui-btn layui-btn-sm">
+                        <i class="layui-icon layui-icon-home"></i> 返回首页
+                    </a>
+                    <a href="javascript:location.reload();" class="layui-btn layui-btn-sm layui-btn-primary">
+                        <i class="layui-icon layui-icon-refresh"></i> 重新加载
+                    </a>
+                </div>
+
+            </div>
+        </div>
+
+        <p class="layui-word-aux layui-font-12" style="margin-top: 16px; color: #999;">
+            提示：本地排查时请将 <code>ASPNETCORE_ENVIRONMENT</code> 设为 <code>Development</code>，可直接查看详细异常堆栈。
+        </p>
+
+    </div>
+
+</body>
+</html>

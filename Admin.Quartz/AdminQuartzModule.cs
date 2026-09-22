@@ -1,9 +1,12 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using Admin.Jobs;
+using Microsoft.Extensions.DependencyInjection;
+using Volo.Abp;
 using Volo.Abp.BackgroundJobs;
 using Volo.Abp.BackgroundJobs.Quartz;
 using Volo.Abp.BackgroundWorkers.Quartz;
 using Volo.Abp.Modularity;
 using Volo.Abp.Quartz;
+using Volo.Abp.Threading;
 
 namespace Admin
 {
@@ -61,11 +64,29 @@ namespace Admin
                 options.IsJobExecutionEnabled = true;
             });
 
+            // 后台作业 Worker 配置（B.2）：
+            // 社区版 BackgroundJobWorker 轮询 AbpBackgroundJobs 表拾取作业，
+            // 这里显式写出与框架默认一致的值作为调优入口——
+            // JobPollPeriod 调小可提升队列响应速度，但会增加数据库轮询压力；
+            // MaxJobFetchCount 调大可提高吞吐，但单次拾取事务持锁时间变长。
+            Configure<AbpBackgroundJobWorkerOptions>(options =>
+            {
+                options.JobPollPeriod = 5000;   // 轮询间隔（毫秒），框架默认 5000
+                options.MaxJobFetchCount = 10;  // 单次拾取的最大作业数，框架默认 10
+            });
+
             // BackgroundWorkers 配置
             Configure<AbpBackgroundWorkerQuartzOptions>(options =>
             {
                 options.IsAutoRegisterEnabled = true; // 自动注册 Worker
             });
+        }
+
+        public override void OnApplicationInitialization(ApplicationInitializationContext context)
+        {
+            // AbpQuartzModule 已在本模块之前启动调度器，这里补齐示例作业；
+            // 调度器使用内存存储，重启后需要重新播种
+            AsyncHelper.RunSync(() => ScheduledJobSeeder.SeedAsync(context.ServiceProvider));
         }
     }
 }

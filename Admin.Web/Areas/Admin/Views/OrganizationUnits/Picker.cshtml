@@ -1,0 +1,87 @@
+@model Admin.Web.Models.OrganizationUnitPickerFormDto
+@{
+    var modeTitle = OrganizationUnitPickerMode.GetTitle(Model.Mode);
+
+    ViewData["Title"] = "添加" + modeTitle;
+    Layout = "_AdminFormLayout";
+}
+@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置，本页只保留一个隐藏的提交按钮 *@
+<form id="organizationUnitPickerForm" class="layui-form" method="post"
+      action="@Url.Action("AddMembers", "OrganizationUnits", new { area = "Admin" })">
+
+    <input type="hidden" name="OrganizationUnitId" value="@Model.OrganizationUnitId" />
+    <input type="hidden" name="Mode" value="@Model.Mode" />
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">机构</label>
+        <div class="layui-input-block">
+            <div class="layui-form-mid">@Model.DisplayName</div>
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">关键字</label>
+        <div class="layui-input-block">
+            <input type="text" id="pickerFilter" class="layui-input" autocomplete="off"
+                   lay-affix="clear" placeholder="输入名称即时筛选（仅过滤本页候选）" />
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">可选@(modeTitle)</label>
+        <div class="layui-input-block">
+            @if (Model.Items.Count == 0)
+            {
+                <div class="admin-picker admin-picker-empty">没有可添加的@(modeTitle)了</div>
+            }
+            else
+            {
+                <div class="admin-picker" id="pickList" style="max-height: 260px;">
+                    @foreach (var item in Model.Items)
+                    {
+                        var keyword = $"{item.Title} {item.SubTitle}".Trim();
+
+                        <div class="admin-picker-item" data-keyword="@keyword">
+                            <input type="checkbox" name="Ids" value="@item.Id" lay-skin="primary"
+                                   title="@item.Title" @(item.IsDisabled ? "disabled" : null) />
+                            @if (!string.IsNullOrWhiteSpace(item.SubTitle))
+                            {
+                                <span class="layui-word-aux layui-font-12">@item.SubTitle</span>
+                            }
+                            @if (item.IsDisabled)
+                            {
+                                <span class="layui-badge layui-bg-gray">已停用</span>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    @* 隐藏提交按钮：父页面点「保存」时触发 *@
+    <div class="layui-form-item layui-hide">
+        <button type="button" class="layui-btn" lay-submit lay-filter="organizationUnitPickerFormSubmit" id="organizationUnitPickerFormSubmit">提交</button>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        layui.use(['form'], function () {
+            var $ = layui.$;
+
+            layui.form.render('checkbox');
+
+            // 候选项只有一页（服务端最多给 200 条），本地过滤足够，不用再往返一次
+            $('#pickerFilter').on('input', function () {
+                var keyword = $(this).val().trim().toLowerCase();
+
+                $('#pickList .admin-picker-item').each(function () {
+                    var text = ($(this).data('keyword') || '').toString().toLowerCase();
+
+                    $(this).toggle(keyword === '' || text.indexOf(keyword) !== -1);
+                });
+            });
+        });
+    </script>
+}

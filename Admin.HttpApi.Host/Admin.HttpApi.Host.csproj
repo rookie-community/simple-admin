@@ -42,4 +42,12 @@
 		<None Remove="Logs\**" />
 	</ItemGroup>
 
+	<ItemGroup>
+		<!-- Sdk.Web 默认已把 appsettings.secrets.json 纳入 Content，这里只更新拷贝行为，避免重复项。 -->
+		<Content Update="appsettings.secrets.json">
+			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
+		</Content>
+	</ItemGroup>
+
 </Project>

@@ -1,7 +1,15 @@
-﻿@model Volo.Abp.UI.Navigation.ApplicationMenu
+﻿@model Admin.Web.Models.HomeIndexViewModel
 @{
     ViewData["Title"] = "Home Page";
     Layout = null;
+
+    var canSwitchTenant = Model.TenantSwitch.CanSwitch;
+    var currentTenantName = Model.TenantSwitch.CurrentTenantName;
+}
+@inject Microsoft.Extensions.Localization.IStringLocalizer<Admin.Localization.AdminResource> L
+@inject Microsoft.Extensions.Options.IOptions<Volo.Abp.Localization.AbpLocalizationOptions> LocalizationOptions
+@{
+    var currentCulture = System.Globalization.CultureInfo.CurrentUICulture.Name;
 }
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -43,6 +51,43 @@
                     </li>
                 </ul>
                 <ul class="layui-nav layui-layout-right" lay-filter="layadmin-layout-right">
+                    @* 租户切换器：仅宿主侧且具备 TenantManagementPermissions.Tenants.Default 时由服务端渲染 *@
+                    @if (canSwitchTenant)
+                    {
+                        <li class="layui-nav-item" lay-unselect>
+                            <a href="javascript:">
+                                <i class="layui-icon layui-icon-website"></i>
+                                <cite>@(string.IsNullOrWhiteSpace(currentTenantName) ? L["Tenant:Host"].Value : currentTenantName)</cite>
+                            </a>
+                            <dl class="layui-nav-child">
+                                <dd style="text-align: center;" class="layui-word-aux tenant-switch-item" data-tenant="">@L["Tenant:Host"]</dd>
+                                <hr>
+                                @foreach (var tenant in Model.TenantSwitch.Tenants)
+                                {
+                                    if (!string.Equals(tenant.Name, currentTenantName, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <dd style="text-align: center;" class="tenant-switch-item" data-tenant="@tenant.Name"><a href="javascript:">@tenant.Name</a></dd>
+                                    }
+                                }
+                            </dl>
+                        </li>
+                    }
+                    <li class="layui-nav-item" lay-unselect>
+                        <a href="javascript:">
+                            <i class="layui-icon layui-icon-template-1"></i>
+                            <cite>@L["Language"]</cite>
+                        </a>
+                        <dl class="layui-nav-child">
+                            @foreach (var lang in LocalizationOptions.Value.Languages)
+                            {
+                                var isCurrent = string.Equals(lang.CultureName, currentCulture, StringComparison.OrdinalIgnoreCase)
+                                                || string.Equals(lang.UiCultureName, currentCulture, StringComparison.OrdinalIgnoreCase);
+                                <dd class="@(isCurrent ? "layui-this" : "")">
+                                    <a href="/Home/SetLanguage?culture=@lang.CultureName&amp;returnUrl=@Context.Request.Path">@lang.DisplayName</a>
+                                </dd>
+                            }
+                        </dl>
+                    </li>
                     <li class="layui-nav-item" lay-unselect>
                         <a lay-href="home.html" layadmin-event="message" lay-text="消息中心">
                             <i class="layui-icon layui-icon-notice"></i>
@@ -68,11 +113,10 @@
                     <li class="layui-nav-item" lay-unselect>
                         <a href="javascript:">
                             <img class="layui-nav-img" src="../lib/layui-admin/style/imgs/layui-logo.jpg" alt="">
-                            <cite>超级管理员</cite>
+                            <cite>@(string.IsNullOrWhiteSpace(Model.UserName) ? "Admin" : Model.UserName)</cite>
                         </a>
                         <dl class="layui-nav-child">
-                            <dd style="text-align: center;"><a lay-href="home.html">基本资料</a></dd>
-                            <dd style="text-align: center;"><a lay-href="home.html">修改密码</a></dd>
+                            <dd style="text-align: center;"><a lay-href="/Admin/MyProfile">个人中心</a></dd>
                             <hr>
                             <dd layadmin-event="logout" style="text-align: center;"><a>退出</a></dd>
                         </dl>
@@ -95,7 +139,7 @@
                     <div class="layui-logo" lay-href="/Home/Console">
                         <span>ADMIN-UI-PRO</span>
                     </div>
-                    @await Html.PartialAsync("_SideMenu", Model)
+                    @await Html.PartialAsync("_SideMenu", Model.Menu)
                 </div>
             </div>
             <!-- 页面标签 -->
@@ -147,6 +191,36 @@
         location.href = '/Account/Logout';
         });
         };
+
+        // 租户切换：写服务端 __tenant cookie 后跳转注销，重新登录落在目标租户上下文
+        layui.$(document).on('click', '.tenant-switch-item', function () {
+        var tenant = layui.$(this).data('tenant') || '';
+        layui.layer.confirm('@L["Tenant:SwitchConfirm"]', {
+        icon: 3,
+        title: '@L["Tenant:Switch"]'
+        }, function (index) {
+        layui.layer.close(index);
+        var loading = layui.layer.load(1);
+        layui.$.ajax({
+        url: '/Admin/Tenants/Switch',
+        type: 'POST',
+        data: { name: tenant },
+        dataType: 'json',
+        success: function (res) {
+        layui.layer.close(loading);
+        if (res && res.code === 0) {
+        location.href = '/Account/Logout';
+        } else {
+        layui.layer.msg(res && res.msg ? res.msg : '切换失败', { icon: 2 });
+        }
+        },
+        error: function () {
+        layui.layer.close(loading);
+        layui.layer.msg('网络异常，请稍后重试', { icon: 2 });
+        }
+        });
+        });
+        });
 
         });
     </script>

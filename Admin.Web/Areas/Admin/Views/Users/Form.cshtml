@@ -1,0 +1,145 @@
+@model Admin.Web.Models.UserFormDto
+@{
+    var isEdit = Model.IsEdit;
+
+    ViewData["Title"] = isEdit ? "编辑用户" : "新增用户";
+    Layout = "_AdminFormLayout";
+}
+
+@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置，本页只保留一个隐藏的提交按钮 *@
+<form id="userForm" class="layui-form" method="post"
+      action="@(isEdit ? Url.Action("Update", "Users", new { area = "Admin" }) : Url.Action("Create", "Users", new { area = "Admin" }))">
+
+    @if (isEdit)
+    {
+        <input type="hidden" name="Id" value="@Model.Id" />
+    }
+
+    <div class="layui-form-item">
+        <label class="layui-form-label"><span class="layui-font-red">*</span>用户名</label>
+        <div class="layui-input-block">
+            <input type="text" name="UserName" value="@Model.UserName" class="layui-input" autocomplete="off"
+                   placeholder="登录用户名" lay-verify="required|userName" lay-verType="tips" lay-reqtext="请填写用户名" />
+        </div>
+    </div>
+
+    @* 密码只在新增时设置，编辑请走列表里的「重置密码」 *@
+    @if (!isEdit)
+    {
+        <div class="layui-form-item">
+            <label class="layui-form-label"><span class="layui-font-red">*</span>初始密码</label>
+            <div class="layui-input-block">
+                <input type="password" name="Password" class="layui-input" autocomplete="new-password"
+                       placeholder="6 - 32 位" lay-verify="required|password" lay-verType="tips"
+                       lay-reqtext="请填写初始密码" lay-affix="eye" />
+            </div>
+        </div>
+    }
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">姓名</label>
+        <div class="layui-input-inline">
+            <input type="text" name="Name" value="@Model.Name" class="layui-input" autocomplete="off" placeholder="名" />
+        </div>
+        <div class="layui-input-inline">
+            <input type="text" name="Surname" value="@Model.Surname" class="layui-input" autocomplete="off" placeholder="姓" />
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">邮箱</label>
+        <div class="layui-input-block">
+            <input type="text" name="Email" value="@Model.Email" class="layui-input" autocomplete="off"
+                   placeholder="example@domain.com" lay-verify="email" lay-verType="tips" />
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">电话</label>
+        <div class="layui-input-block">
+            <input type="text" name="PhoneNumber" value="@Model.PhoneNumber" class="layui-input" autocomplete="off" placeholder="手机号" />
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">角色</label>
+        <div class="layui-input-block">
+            @if (Model.Roles.Count == 0)
+            {
+                <span class="layui-word-aux">暂无可分配角色，请先到「角色管理」创建</span>
+            }
+            else
+            {
+                @foreach (var role in Model.Roles)
+                {
+                    @* 勾选状态由服务端渲染，避免页面加载后再回填 *@
+                    if (role.IsAssigned)
+                    {
+                        <input type="checkbox" name="RoleNames" value="@role.Name" title="@role.Name" lay-skin="primary" checked />
+                    }
+                    else
+                    {
+                        <input type="checkbox" name="RoleNames" value="@role.Name" title="@role.Name" lay-skin="primary" />
+                    }
+                }
+            }
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">账号状态</label>
+        <div class="layui-input-block">
+            @if (Model.IsActive)
+            {
+                <input type="checkbox" name="IsActive" value="true" lay-skin="switch" lay-text="启用|停用" checked />
+            }
+            else
+            {
+                <input type="checkbox" name="IsActive" value="true" lay-skin="switch" lay-text="启用|停用" />
+            }
+            @* 未勾选时复选框不会提交，补一个 false 兜底，否则服务端会沿用默认值 *@
+            <input type="hidden" name="IsActive" value="false" />
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">锁定策略</label>
+        <div class="layui-input-block">
+            @if (Model.LockoutEnabled)
+            {
+                <input type="checkbox" name="LockoutEnabled" value="true" lay-skin="switch" lay-text="开启|关闭" checked />
+            }
+            else
+            {
+                <input type="checkbox" name="LockoutEnabled" value="true" lay-skin="switch" lay-text="开启|关闭" />
+            }
+            <input type="hidden" name="LockoutEnabled" value="false" />
+            <div class="layui-word-aux layui-font-12">关闭后连续登录失败也不会锁定该帐号</div>
+        </div>
+    </div>
+
+    @* 隐藏提交按钮：父页面点「保存」时触发，先跑本页校验再抛出 submit 事件 *@
+    <div class="layui-form-item layui-hide">
+        <button type="button" class="layui-btn" lay-submit lay-filter="userFormSubmit" id="userFormSubmit">提交</button>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        // 规则与服务端输入模型（UserSaveInput）保持一致
+        layui.use(['form'], function () {
+            layui.form.verify({
+                userName: function (value) {
+                    if (value.length > 256) {
+                        return '用户名长度不能超过 256 个字符';
+                    }
+                },
+                password: function (value) {
+                    if (value.length < 6 || value.length > 32) {
+                        return '密码长度需为 6 到 32 个字符';
+                    }
+                }
+            });
+        });
+    </script>
+}

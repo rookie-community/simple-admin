@@ -1,0 +1,196 @@
+@model Admin.Web.Models.DelegationsViewModel
+@{
+    ViewData["Title"] = "用户委托";
+    Layout = null;
+
+    var area = new { area = "Admin" };
+
+    string Fmt(DateTime t) => t.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="renderer" content="webkit" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>用户委托 - ADMIN-UI-PRO</title>
+    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
+    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
+    <link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body class="layui-fluid">
+
+    <div class="layui-row layui-col-space15">
+
+        <div class="layui-col-md6">
+            <div class="layui-card">
+                <div class="layui-card-header">我委托出去的（生效期间对方可用我的权限）</div>
+                <div class="layui-card-body">
+                    <form class="layui-form" style="margin-bottom:10px;">
+                        <div class="layui-form-item">
+                            <label class="layui-form-label"><span class="layui-font-red">*</span>被委托人</label>
+                            <div class="layui-input-block">
+                                <input type="text" name="TargetUserName" id="dgTarget" class="layui-input" autocomplete="off" placeholder="用户名（精确匹配）" />
+                            </div>
+                        </div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label"><span class="layui-font-red">*</span>开始时间</label>
+                            <div class="layui-input-block">
+                                <input type="text" name="StartTime" id="dgStart" class="layui-input" autocomplete="off" placeholder="yyyy-MM-dd HH:mm" />
+                            </div>
+                        </div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label"><span class="layui-font-red">*</span>结束时间</label>
+                            <div class="layui-input-block">
+                                <input type="text" name="EndTime" id="dgEnd" class="layui-input" autocomplete="off" placeholder="yyyy-MM-dd HH:mm" />
+                            </div>
+                        </div>
+                        <div class="layui-form-item">
+                            <div class="layui-input-block">
+                                <button type="button" class="layui-btn" id="btnCreateDelegation">
+                                    <i class="layui-icon layui-icon-add-1"></i> 创建委托
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <table class="layui-table" lay-size="sm">
+                        <colgroup>
+                            <col width="160" />
+                            <col width="130" />
+                            <col width="130" />
+                            <col width="90" />
+                            <col width="80" />
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th>被委托人</th>
+                                <th>开始</th>
+                                <th>结束</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.MyDelegations.Count == 0)
+                            {
+                                <tr><td colspan="5" style="text-align:center;" class="layui-word-aux">暂无委托</td></tr>
+                            }
+                            @foreach (var d in Model.MyDelegations)
+                            {
+                                <tr>
+                                    <td>@d.TargetUserName</td>
+                                    <td>@Fmt(d.StartTime)</td>
+                                    <td>@Fmt(d.EndTime)</td>
+                                    <td>
+                                        @if (d.IsActive)
+                                        {
+                                            <span class="layui-badge layui-bg-green">生效中</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="layui-badge layui-bg-gray">未生效/已过期</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <a href="javascript:;" class="layui-btn layui-btn-xs layui-btn-danger" data-id="@d.Id">删除</a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="layui-col-md6">
+            <div class="layui-card">
+                <div class="layui-card-header">委托给我的（生效期间我可用对方权限）</div>
+                <div class="layui-card-body">
+                    <div class="layui-word-aux" style="margin-bottom:10px;">
+                        只读列表；委托到期或被发起方删除后自动失效。
+                    </div>
+                    <table class="layui-table" lay-size="sm">
+                        <colgroup>
+                            <col width="160" />
+                            <col width="130" />
+                            <col width="130" />
+                            <col width="90" />
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th>委托人</th>
+                                <th>开始</th>
+                                <th>结束</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.DelegatedToMe.Count == 0)
+                            {
+                                <tr><td colspan="4" style="text-align:center;" class="layui-word-aux">暂无收到的委托</td></tr>
+                            }
+                            @foreach (var d in Model.DelegatedToMe)
+                            {
+                                <tr>
+                                    <td>@d.TargetUserName</td>
+                                    <td>@Fmt(d.StartTime)</td>
+                                    <td>@Fmt(d.EndTime)</td>
+                                    <td>
+                                        @if (d.IsActive)
+                                        {
+                                            <span class="layui-badge layui-bg-green">生效中</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="layui-badge layui-bg-gray">未生效/已过期</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/lib/layui-admin/layui/layui.js"></script>
+    <script src="~/js/admin-ui.js"></script>
+    <script>
+        layui.use(['layer', 'laydate'], function () {
+            var $ = layui.$;
+            var layer = layui.layer;
+            var laydate = layui.laydate;
+
+            laydate.render({ elem: '#dgStart', type: 'datetime', format: 'yyyy-MM-dd HH:mm' });
+            laydate.render({ elem: '#dgEnd', type: 'datetime', format: 'yyyy-MM-dd HH:mm' });
+
+            $('#btnCreateDelegation').on('click', function () {
+                var payload = {
+                    targetUserName: $('#dgTarget').val(),
+                    startTime: $('#dgStart').val(),
+                    endTime: $('#dgEnd').val()
+                };
+                if (!payload.targetUserName || !payload.startTime || !payload.endTime) {
+                    layer.msg('请完整填写被委托人与起止时间', { icon: 2 });
+                    return;
+                }
+                AdminUI.post('@Url.Action("CreateDelegation", "MyProfile", area)', payload, function () {
+                    location.reload();
+                });
+            });
+
+            $(document).on('click', '[data-id]', function () {
+                var id = $(this).data('id');
+                AdminUI.confirm('确定删除该委托？', function () {
+                    AdminUI.post('@Url.Action("DeleteDelegation", "MyProfile", area)', { id: id }, function () {
+                        location.reload();
+                    });
+                });
+            });
+        });
+    </script>
+</body>
+</html>

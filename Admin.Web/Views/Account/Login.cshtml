@@ -22,10 +22,10 @@
                 <p>后台管理系统</p>
             </div>
             <div class="layadmin-user-login-box layadmin-user-login-body layui-form">
-                <!-- 租户（预留控件：功能暂未启用） -->
+                <!-- 租户：回显当前上下文的租户名（__tenant cookie / 查询串解析），宿主侧留空 -->
                 <div class="layui-form-item">
                     <label class="layadmin-user-login-icon layui-icon layui-icon-group" for="LAY-user-login-tenant"></label>
-                    <input type="text" name="Tenant" id="LAY-user-login-tenant" placeholder="租户名称（可选）" autocomplete="organization" class="layui-input" value="@Model.Tenant">
+                    <input type="text" name="Tenant" id="LAY-user-login-tenant" placeholder="租户名称（留空登录宿主）" autocomplete="organization" class="layui-input" value="@Model.Tenant">
                 </div>
                 <div class="layui-form-item">
                     <label class="layadmin-user-login-icon layui-icon layui-icon-username" for="LAY-user-login-username"></label>
@@ -46,11 +46,12 @@
                 <div class="layui-form-item" style="margin-bottom:20px;">
                     <input type="checkbox" name="RememberMe" value="true" lay-skin="primary" title="记住我">
                     <div class="layui-input-inline layadmin-user-jump-change">
-                        <a href="javascript:;">忘记密码？</a>
+                        <a href="@Url.Action("ForgotPassword", "Account")">忘记密码？</a>
+                        <a href="@Url.Action("Register", "Account")">注册账号</a>
                     </div>
                 </div>
                 <div class="layui-form-item">
-                    <button class="layui-btn layui-btn-fluid" lay-submit lay-filter="LAY-user-login-submit">登 录</button>
+                    <button id="LAY-user-login-submit" class="layui-btn layui-btn-fluid" lay-submit lay-filter="LAY-user-login-submit">登 录</button>
                 </div>
             </div>
         </div>
@@ -77,6 +78,8 @@
                         layer.close(loading);
                         if (res && res.success) {
                             location.href = '/';
+                        } else if (res && res.twoFactor) {
+                            location.href = '/Account/TwoFactor';
                         } else {
                             layer.msg(res && res.message ? res.message : '登录失败', { icon: 2 });
                         }
@@ -87,6 +90,14 @@
                     }
                 });
                 return false;
+            });
+
+            // 密码框回车触发登录（参考 layuiadmin）
+            $('#LAY-user-login-password').on('keydown', function (e) {
+                if (e.keyCode === 13) {
+                    e.preventDefault();
+                    $('#LAY-user-login-submit').click();
+                }
             });
         });
     </script>

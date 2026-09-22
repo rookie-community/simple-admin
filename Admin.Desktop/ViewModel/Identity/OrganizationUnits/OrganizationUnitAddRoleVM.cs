@@ -85,10 +85,11 @@ namespace Admin.Desktop.ViewModel.Identity.OrganizationUnits
             var loadDialog = Dialog.Show<LoadingCircle>(DialogContainerToken);
             try
             {
-                foreach (var role in roles)
+                await _organizationUnitAppService.AddRolesAsync(new UpdateOrganizationUnitMembersInput
                 {
-                    await _organizationUnitAppService.AddRoleAsync(OrganizationUnitId, role.Id);
-                }
+                    OrganizationUnitId = OrganizationUnitId,
+                    Ids = roles.Select(x => x.Id).ToArray()
+                });
                 Owner.DialogResult = true;
                 Owner.Close();
             }

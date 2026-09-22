@@ -29,7 +29,10 @@
                         Command="{Binding AddRootCommand}"
                         Content="添加根机构" />
                 </ToolBar>
-                <TreeView ItemsSource="{Binding OrganizationUnits}" SelectedItemChanged="TreeView_SelectedItemChanged">
+                <TreeView
+                    x:Name="OrganizationTree"
+                    ItemsSource="{Binding OrganizationUnits}"
+                    SelectedItemChanged="TreeView_SelectedItemChanged">
                     <TreeView.ItemTemplate>
                         <HierarchicalDataTemplate ItemsSource="{Binding Children}">
                             <StackPanel Orientation="Horizontal">

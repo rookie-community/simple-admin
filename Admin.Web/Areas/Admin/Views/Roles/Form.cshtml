@@ -1,0 +1,89 @@
+@model Admin.Web.Models.RoleFormDto
+@{
+    var isEdit = Model.IsEdit;
+
+    ViewData["Title"] = isEdit ? "编辑角色" : "新增角色";
+    Layout = "_AdminFormLayout";
+}
+
+@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置，本页只保留一个隐藏的提交按钮 *@
+<form id="roleForm" class="layui-form" method="post"
+      action="@(isEdit ? Url.Action("Update", "Roles", new { area = "Admin" }) : Url.Action("Create", "Roles", new { area = "Admin" }))">
+
+    @if (isEdit)
+    {
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <input type="hidden" name="ConcurrencyStamp" value="@Model.ConcurrencyStamp" />
+    }
+
+    <div class="layui-form-item">
+        <label class="layui-form-label"><span class="layui-font-red">*</span>角色名称</label>
+        <div class="layui-input-block">
+            @if (Model.IsStatic)
+            {
+                @* 内置角色由系统维护，改名会影响代码里的角色名约定 *@
+                <input type="text" value="@Model.Name" class="layui-input layui-disabled" readonly />
+                <input type="hidden" name="Name" value="@Model.Name" />
+                <div class="layui-word-aux layui-font-12">内置角色不支持改名</div>
+            }
+            else
+            {
+                <input type="text" name="Name" value="@Model.Name" class="layui-input" autocomplete="off"
+                       placeholder="如：Editor、Auditor" lay-verify="required|roleName" lay-verType="tips"
+                       lay-reqtext="请填写角色名称" />
+            }
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">默认角色</label>
+        <div class="layui-input-block">
+            @if (Model.IsDefault)
+            {
+                <input type="checkbox" name="IsDefault" value="true" lay-skin="switch" lay-text="是|否" checked />
+            }
+            else
+            {
+                <input type="checkbox" name="IsDefault" value="true" lay-skin="switch" lay-text="是|否" />
+            }
+            <input type="hidden" name="IsDefault" value="false" />
+            <div class="layui-word-aux layui-font-12">新注册用户会自动获得默认角色</div>
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">公共角色</label>
+        <div class="layui-input-block">
+            @if (Model.IsPublic)
+            {
+                <input type="checkbox" name="IsPublic" value="true" lay-skin="switch" lay-text="是|否" checked />
+            }
+            else
+            {
+                <input type="checkbox" name="IsPublic" value="true" lay-skin="switch" lay-text="是|否" />
+            }
+            <input type="hidden" name="IsPublic" value="false" />
+            <div class="layui-word-aux layui-font-12">公共角色对所有用户可见</div>
+        </div>
+    </div>
+
+    @* 隐藏提交按钮：父页面点「保存」时触发，先跑本页校验再抛出 submit 事件 *@
+    <div class="layui-form-item layui-hide">
+        <button type="button" class="layui-btn" lay-submit lay-filter="roleFormSubmit" id="roleFormSubmit">提交</button>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        // 规则与服务端输入模型（RoleSaveInput）保持一致
+        layui.use(['form'], function () {
+            layui.form.verify({
+                roleName: function (value) {
+                    if (value.length > 256) {
+                        return '角色名称长度不能超过 256 个字符';
+                    }
+                }
+            });
+        });
+    </script>
+}

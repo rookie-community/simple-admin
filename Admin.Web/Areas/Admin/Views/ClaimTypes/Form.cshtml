@@ -1,0 +1,132 @@
+@model Admin.Web.Models.ClaimTypeFormDto
+@{
+    var isEdit = Model.Id.HasValue;
+
+    ViewData["Title"] = isEdit ? "编辑声明类型" : "新增声明类型";
+    Layout = "_AdminFormLayout";
+}
+
+@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置，本页只保留一个隐藏的提交按钮 *@
+<form id="claimTypeForm" class="layui-form" method="post"
+      action="@(isEdit ? Url.Action("Update", "ClaimTypes", new { area = "Admin" }) : Url.Action("Create", "ClaimTypes", new { area = "Admin" }))">
+
+    @if (isEdit)
+    {
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <input type="hidden" name="ConcurrencyStamp" value="@Model.ConcurrencyStamp" />
+    }
+
+    <div class="layui-form-item">
+        <label class="layui-form-label"><span class="layui-font-red">*</span>声明名称</label>
+        <div class="layui-input-block">
+            @if (isEdit)
+            {
+                @* 名称是声明值匹配键：编辑态只读，改名等于换了一个声明 *@
+                <input type="text" value="@Model.Name" class="layui-input layui-disabled" readonly />
+                <input type="hidden" name="Name" value="@Model.Name" />
+                <div class="layui-word-aux layui-font-12">声明名称不支持修改</div>
+            }
+            else
+            {
+                <input type="text" name="Name" value="@Model.Name" class="layui-input" autocomplete="off"
+                       placeholder="如：Department、EmployeeId" lay-verify="required|claimTypeName" lay-verType="tips"
+                       lay-reqtext="请填写声明名称" />
+                <div class="layui-word-aux layui-font-12">创建后名称不可修改</div>
+            }
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">值类型</label>
+        <div class="layui-input-block">
+            <select name="ValueType" lay-filter="claimValueType">
+                @{
+                    var valueTypes = new[] { "String", "Int", "Boolean", "DateTime" };
+                    var current = string.IsNullOrWhiteSpace(Model.ValueType) ? "String" : Model.ValueType;
+                }
+                @foreach (var vt in valueTypes)
+                {
+                    if (string.Equals(vt, current, StringComparison.OrdinalIgnoreCase))
+                    {
+                        <option value="@vt" selected="selected">@vt</option>
+                    }
+                    else
+                    {
+                        <option value="@vt">@vt</option>
+                    }
+                }
+            </select>
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">必填</label>
+        <div class="layui-input-block">
+            @if (Model.Required)
+            {
+                <input type="checkbox" name="Required" value="true" lay-skin="switch" lay-text="是|否" checked />
+            }
+            else
+            {
+                <input type="checkbox" name="Required" value="true" lay-skin="switch" lay-text="是|否" />
+            }
+            <input type="hidden" name="Required" value="false" />
+            <div class="layui-word-aux layui-font-12">声明值缺失时是否视为校验失败</div>
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">校验正则</label>
+        <div class="layui-input-block">
+            <input type="text" name="Regex" value="@Model.Regex" class="layui-input" autocomplete="off"
+                   placeholder="可选，用于校验声明值格式" />
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">正则说明</label>
+        <div class="layui-input-block">
+            <input type="text" name="RegexDescription" value="@Model.RegexDescription" class="layui-input" autocomplete="off"
+                   placeholder="正则校验失败时的提示文案" />
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">描述</label>
+        <div class="layui-input-block">
+            <textarea name="Description" class="layui-textarea" placeholder="用途说明（可选）">@Model.Description</textarea>
+        </div>
+    </div>
+
+    @if (isEdit && Model.IsStatic)
+    {
+        <div class="layui-form-item">
+            <div class="layui-input-block">
+                <div class="layui-word-aux layui-font-12">该声明为内置（Static）：名称不可改、不可删除。</div>
+            </div>
+        </div>
+    }
+
+    @* 隐藏提交按钮：父页面点「保存」时触发，先跑本页校验再抛出 submit 事件 *@
+    <div class="layui-form-item layui-hide">
+        <button type="button" class="layui-btn" lay-submit lay-filter="claimTypeFormSubmit" id="claimTypeFormSubmit">提交</button>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        // 规则与服务端输入模型（ClaimTypeSaveInput）保持一致
+        layui.use(['form'], function () {
+            layui.form.verify({
+                claimTypeName: function (value) {
+                    if (value.length > 256) {
+                        return '声明名称长度不能超过 256 个字符';
+                    }
+                    if (!/^[A-Za-z0-9._\-]+$/.test(value)) {
+                        return '声明名称仅允许字母、数字与 . _ - 字符';
+                    }
+                }
+            });
+        });
+    </script>
+}

@@ -63,7 +63,16 @@ public class OpenIddictDataSeedContributor : OpenIddictDataSeedContributorBase, 
         var appClientId = configurationSection["Admin_App:ClientId"];
         if (!appClientId.IsNullOrWhiteSpace())
         {
-            var appClientRootUrl = configurationSection["Admin_App:RootUrl"]?.TrimEnd('/') ?? string.Empty;
+            // RootUrl 缺失时不再回退为空串：空串写进 redirectUris / postLogoutRedirectUris 会生成
+            // 无效的重定向地址（OpenIddict 启动期的空 URI 校验会直接抛错）。此处与下方 Swagger 分支保持一致，
+            // 缺配置时直接抛明确异常，暴露配置错误而不是静默写入脏数据。
+            var appClientRootUrl = configurationSection["Admin_App:RootUrl"]?.TrimEnd('/');
+            if (appClientRootUrl.IsNullOrWhiteSpace())
+            {
+                throw new Volo.Abp.AbpException(
+                    "OpenIddict client 'Admin_App' 缺少配置项 'OpenIddict:Applications:Admin_App:RootUrl'，无法生成有效的 redirectUris。");
+            }
+
             await CreateOrUpdateApplicationAsync(
                 applicationType: OpenIddictConstants.ApplicationTypes.Web,
                 name: appClientId!,

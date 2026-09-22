@@ -1,31 +1,277 @@
-html {
-  font-size: 14px;
+/* ==========================================================================
+   站点样式
+   优先复用 layui 与 LayuiAdmin（admin.css）内置的类，这里只保留主题未提供、
+   且本项目确实需要的少量调整。
+   ========================================================================== */
+
+/* ------------------------------ 按钮 ------------------------------ */
+/* 列表行内 / 工具条按钮禁止文字换行：窄屏下换行会把固定宽的操作列撑爆，
+   出现按钮被裁切。layui 表格自身有横向滚动，按钮保持单行即可保证完整显示。
+   layui-btn-container 默认允许 flex-wrap 换行排列，不影响响应式。 */
+.layui-btn {
+    white-space: nowrap;
 }
 
-@media (min-width: 768px) {
-  html {
-    font-size: 16px;
-  }
+/* ------------------------------ 后台布局 ------------------------------ */
+/* 内容页出现横向滚动条时会连带撑宽框架页，这里裁掉 */
+.layui-layout-admin .layui-body {
+    overflow-x: hidden;
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+/* ------------------------------ 卡片头部 ------------------------------ */
+/* admin.css 把卡片头部内的所有 .layui-icon 绝对定位到了头部右上角（用于右上角操作图标），
+   而 header-auto 检索条里的图标属于按钮内部，必须还原成按钮内图标的默认位置，
+   否则图标会跑到头部右侧压住文字 */
+.layui-card-header.layuiadmin-card-header-auto .layui-btn .layui-icon {
+    position: static;
+    margin-top: 0;
+    line-height: inherit;
 }
 
-html {
-  position: relative;
-  min-height: 100%;
+/* 卡片头部右上角的辅助说明（字号与颜色用 layui-font-12 / layui-font-gray） */
+.admin-card-header-tip {
+    float: right;
+    font-weight: 400;
 }
 
-body {
-  margin-bottom: 60px;
+/* ------------------------------ iframe 表单页 ------------------------------ */
+/* admin.css 给 html 铺了灰底（#f2f2f2），内容不足一屏时弹层底部会露出灰色，
+   因此 html 与 body 都要铺白，并让 body 至少撑满 iframe 视口 */
+.admin-form-html {
+    background-color: #fff;
 }
 
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-  color: var(--bs-secondary-color);
-  text-align: end;
+.admin-form-page {
+    box-sizing: border-box;
+    min-height: 100vh;
+    padding: 20px;
+    background-color: #fff;
 }
 
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-  text-align: start;
+/* 只读详情页：字段名与字段值两列，值允许折行 */
+.admin-detail-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.admin-detail-list > li {
+    display: flex;
+    padding: 8px 0;
+    border-bottom: 1px dashed #f2f2f2;
+}
+
+.admin-detail-list > li:last-child {
+    border-bottom: none;
+}
+
+.admin-detail-list > li > label {
+    flex: none;
+    width: 110px;
+    color: #999;
+}
+
+.admin-detail-list > li > div {
+    flex: 1 1 auto;
+    min-width: 0;
+    word-break: break-all;
+}
+
+/* 详情页中的原始文本块（请求参数、异常堆栈） */
+.admin-detail-code {
+    max-height: 260px;
+    padding: 10px;
+    overflow: auto;
+    font-family: Consolas, Monaco, monospace;
+    font-size: 12px;
+    line-height: 20px;
+    color: #555;
+    white-space: pre-wrap;
+    word-break: break-all;
+    background-color: #fafafa;
+    border: 1px solid #eee;
+    border-radius: 2px;
+}
+
+/* ------------------------------ 权限配置页 ------------------------------ */
+/* 权限树按「分组 -> 权限」两层展示。表单撑满弹层可视高度（body 上下内边距各 20px，故减 40px），
+   树占满头部之后的剩余空间并自行滚动，避免出现弹层与树两条纵向滚动条 */
+.admin-permission-page {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 40px);
+    min-height: 0;
+}
+
+.admin-permission-header {
+    flex: none;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    line-height: 22px;
+    border-bottom: 1px solid #f2f2f2;
+}
+
+.admin-permission-tree {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+/* 分组标题行：与权限项拉开层次，底部分隔线帮助定位 */
+.admin-permission-group {
+    padding: 10px 0 6px;
+    margin-top: 4px;
+    border-bottom: 1px solid #f2f2f2;
+}
+
+.admin-permission-group:first-child {
+    margin-top: 0;
+}
+
+/* 权限项：复选框与说明文字在同一行，窄屏下允许换行 */
+.admin-permission-item {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+/* ------------------------------ 左右分栏（组织架构：左树 / 右表） ------------------------------ */
+.admin-split {
+    display: flex;
+    align-items: flex-start;
+    gap: 15px;
+}
+
+/* 左侧固定宽度，右侧自适应剩余空间 */
+.admin-split-left {
+    flex: none;
+    width: 340px;
+}
+
+.admin-split-right {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* 两栏的间距由 .admin-split 提供，卡片不再自带下边距 */
+.admin-split .layui-card {
+    margin-bottom: 0;
+}
+
+/* 左栏卡片头是检索条（15 + 38 + 15 = 68px）：固定住高度，
+   窄屏换行时也不会把机构树挤下去；右栏没有卡片头，检索条在各自的 Tab 内 */
+.admin-split .layui-card-header {
+    min-height: 68px;
+}
+
+/* 左栏机构树的操作按钮条：位于检索条与机构树之间，作用于树上当前选中的节点。
+   用 flex + gap 排布，避免 layui-btn-container 的负外边距把头部与树之间的间距算乱；
+   同时清掉 layui 相邻按钮的默认左外边距，防止与 gap 叠加 */
+.admin-org-toolbar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.admin-org-toolbar .layui-btn + .layui-btn {
+    margin-left: 0;
+}
+
+/* 左栏的部门树：区域固定高度、超出滚动，避免把整页撑长。
+   减去的值 = 头部 68px + 卡片体上下内边距 + 上方操作按钮条（30 + 8） */
+.admin-org-tree {
+    box-sizing: border-box;
+    height: calc(100vh - 278px);
+    min-height: 220px;
+    padding: 5px 5px 5px 0;
+    overflow: auto;
+}
+
+/* 右栏 Tab 内的检索条：与左栏一样左对齐，垂直居中；窄屏下也不会被挤变形 */
+.admin-detail-search {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    padding-bottom: 10px;
+}
+
+/* 检索条的间距完全由 flex 控制，避免默认外边距把这一行撑高 */
+.admin-detail-search .layui-form-item {
+    margin-bottom: 0;
+}
+
+/* 右栏的小标题：放在检索条与表格之间（layuiAdmin 列表页「工具条」的位置） */
+.admin-detail-summary {
+    padding-bottom: 10px;
+}
+
+/* 右栏 Tab（成员 / 角色）：标题位于卡片体顶部，内容区去掉默认的上下留白，
+   让检索条与 Tab 标题贴在一起 */
+.admin-detail-tab > .layui-tab-title {
+    margin-bottom: 0;
+}
+
+.admin-detail-tab > .layui-tab-content {
+    padding: 12px 0 0 0;
+}
+
+/* 窄屏下改为上下排列，左右两栏各自占满一行 */
+@media screen and (max-width: 768px) {
+    .admin-split {
+        display: block;
+    }
+
+    .admin-split-left {
+        width: auto;
+        margin-bottom: 15px;
+    }
+
+    .admin-split .layui-card-header {
+        min-height: 0;
+    }
+
+    .admin-org-tree {
+        height: 260px;
+    }
+}
+
+/* ------------------------------ 多选列表（添加成员 / 角色） ------------------------------ */
+/* 候选项较多时区域内滚动，不撑高弹层 */
+.admin-picker {
+    box-sizing: border-box;
+    margin-top: 5px;
+    padding: 6px 10px;
+    overflow: auto;
+    background-color: #fafafa;
+    border: 1px solid #eee;
+    border-radius: 2px;
+}
+
+.admin-picker-item {
+    padding: 6px 0;
+    border-bottom: 1px dashed #f0f0f0;
+}
+
+.admin-picker-item:last-child {
+    border-bottom: none;
+}
+
+.admin-picker-empty {
+    padding: 12px 0;
+    text-align: center;
+    color: #999;
+}
+
+/* ------------------------------ 审计日志详情：方法调用链 ------------------------------ */
+.admin-detail-action {
+    padding: 8px 0;
+    border-bottom: 1px dashed #f2f2f2;
+}
+
+.admin-detail-action:last-child {
+    border-bottom: none;
+}
+
+.admin-detail-action-title {
+    margin-bottom: 6px;
+    line-height: 24px;
 }

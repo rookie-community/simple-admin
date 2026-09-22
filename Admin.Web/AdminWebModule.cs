@@ -1,5 +1,6 @@
 using Admin.EntityFrameworkCore;
 using Admin.Localization;
+using Admin.Web.Identity;
 using Admin.Web.Theming;
 using Admin.MultiTenancy;
 using Admin.Web.HealthChecks;
@@ -17,8 +18,11 @@ using Volo.Abp.AspNetCore.Mvc.Libs;
 using Volo.Abp.AspNetCore.Mvc.Localization;
 using Volo.Abp.AspNetCore.Mvc.UI.Theme.Shared;
 using Volo.Abp.AspNetCore.Mvc.UI.Theming;
+using Volo.Abp.AspNetCore.MultiTenancy;
 using Volo.Abp.AspNetCore.Serilog;
+using Volo.Abp.MultiTenancy;
 using Volo.Abp.AspNetCore.SignalR;
+using Volo.Abp.Auditing;
 using Volo.Abp.Autofac;
 using Volo.Abp.Identity.AspNetCore;
 using Volo.Abp.Modularity;
@@ -123,6 +127,8 @@ namespace Admin.Web
             ConfigureUrls(configuration);
             ConfigureHealthChecks(context);
             ConfigureAuthentication(context);
+            ConfigureAuditing();
+            ConfigureTenantResolution();
             ConfigureVirtualFileSystem(hostingEnvironment);
             ConfigureAutoApiControllers();
             ConfigureSwaggerServices(context.Services);
@@ -174,6 +180,43 @@ namespace Admin.Web
             });
         }
 
+        private void ConfigureAuditing()
+        {
+            // C.1a 实体历史：仅跟踪 Identity 管理对象（用户/角色/组织机构）的变更，
+            // 粒度按需收紧，避免全量实体历史带来的性能与存储负担。
+            // 审计详情页的「实体变更」区块依赖此处开启的 EntityHistorySelectors。
+            Configure<AbpAuditingOptions>(options =>
+            {
+                // 注意：IdentityUser/IdentityRole 需全限定，
+                // 与 Microsoft.AspNetCore.Identity 的同名类型区分（CS0104）
+                options.EntityHistorySelectors.Add(new NamedTypeSelector(
+                    "Admin.IdentityEntities",
+                    type => type == typeof(Volo.Abp.Identity.IdentityUser)
+                         || type == typeof(Volo.Abp.Identity.IdentityRole)
+                         || type == typeof(Volo.Abp.Identity.OrganizationUnit)));
+            });
+        }
+
+        private void ConfigureTenantResolution()
+        {
+            // 租户解析链：登录页表单 / 切换器写 __tenant cookie，这里确保
+            // 查询串、cookie、请求头三个解析贡献者都在（ABP 默认包含，显式声明以保证契约）。
+            Configure<AbpTenantResolveOptions>(options =>
+            {
+                void AddIfMissing(Func<ITenantResolveContributor> factory, Type contributorType)
+                {
+                    if (options.TenantResolvers.All(r => r.GetType() != contributorType))
+                    {
+                        options.TenantResolvers.Add(factory());
+                    }
+                }
+
+                AddIfMissing(() => new QueryStringTenantResolveContributor(), typeof(QueryStringTenantResolveContributor));
+                AddIfMissing(() => new CookieTenantResolveContributor(), typeof(CookieTenantResolveContributor));
+                AddIfMissing(() => new HeaderTenantResolveContributor(), typeof(HeaderTenantResolveContributor));
+            });
+        }
+
         private void ConfigureVirtualFileSystem(IWebHostEnvironment hostingEnvironment)
         {
             Configure<AbpVirtualFileSystemOptions>(options =>
@@ -186,7 +229,7 @@ namespace Admin.Web
                     options.FileSets.ReplaceEmbeddedByPhysical<AdminDomainModule>(Path.Combine(hostingEnvironment.ContentRootPath, string.Format("..{0}Admin.Domain", Path.DirectorySeparatorChar)));
                     options.FileSets.ReplaceEmbeddedByPhysical<AdminApplicationContractsModule>(Path.Combine(hostingEnvironment.ContentRootPath, string.Format("..{0}Admin.Application.Contracts", Path.DirectorySeparatorChar)));
                     options.FileSets.ReplaceEmbeddedByPhysical<AdminApplicationModule>(Path.Combine(hostingEnvironment.ContentRootPath, string.Format("..{0}Admin.Application", Path.DirectorySeparatorChar)));
-                    options.FileSets.ReplaceEmbeddedByPhysical<AdminHttpApiModule>(Path.Combine(hostingEnvironment.ContentRootPath, string.Format("..{0}..{0}src{0}Admin.HttpApi", Path.DirectorySeparatorChar)));
+                    options.FileSets.ReplaceEmbeddedByPhysical<AdminHttpApiModule>(Path.Combine(hostingEnvironment.ContentRootPath, string.Format("..{0}Admin.HttpApi", Path.DirectorySeparatorChar)));
                     options.FileSets.ReplaceEmbeddedByPhysical<AdminWebModule>(hostingEnvironment.ContentRootPath);
                 }
             });
@@ -248,6 +291,10 @@ namespace Admin.Web
 
             app.UseUnitOfWork();
             app.UseDynamicClaims();
+
+            // A.5 自管会话：每请求校验会话绑定 Cookie（被强制下线即登出），并节流刷新最近访问
+            app.UseWebIdentitySessions();
+
             app.UseAuthorization();
             app.UseSwagger();
             app.UseAbpSwaggerUI(options =>

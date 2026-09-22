@@ -2,308 +2,243 @@
 @{
     ViewData["Title"] = "角色管理";
     Layout = null;
+
+    var area = new { area = "Admin" };
 }
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="utf-8">
-    <meta name="renderer" content="webkit">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="utf-8" />
+    <meta name="renderer" content="webkit" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>角色管理 - ADMIN-UI-PRO</title>
-    <link href="/lib/layui-admin/layui/css/layui.css" rel="stylesheet">
-    <link href="/lib/layui-admin/admin-ui/css/admin.css" rel="stylesheet">
+    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/layui-logo.jpg" />
+    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
+    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
+    <link rel="stylesheet" href="~/css/site.css" />
 </head>
 <body class="layui-fluid">
 
-    <!-- 搜索区 -->
     <div class="layui-card">
-        <div class="layui-card-body">
-            <form class="layui-form" lay-filter="LAY-role-search">
-                <div class="layui-form-item">
-                    <div class="layui-inline">
-                        <label class="layui-form-label">关键字</label>
-                        <div class="layui-input-inline">
-                            <input type="text" name="Filter" placeholder="角色名称" autocomplete="off" class="layui-input">
-                        </div>
-                    </div>
-                    <div class="layui-inline">
-                        <button class="layui-btn" lay-submit lay-filter="LAY-role-search-submit"><i class="layui-icon layui-icon-search"></i>搜索</button>
-                        <button type="button" class="layui-btn layui-btn-primary" id="LAY-role-reset">重置</button>
+        <div class="layui-form layui-card-header layuiadmin-card-header-auto">
+            <div class="layui-form-item">
+                <div class="layui-inline">
+                    <label class="layui-form-label">关键字</label>
+                    <div class="layui-input-inline">
+                        <input type="text" name="filter" class="layui-input" autocomplete="off"
+                               lay-affix="clear" placeholder="角色名称" />
                     </div>
                 </div>
-            </form>
+                <div class="layui-inline">
+                    <button class="layui-btn" lay-submit lay-filter="roleSearch">
+                        <i class="layui-icon layui-icon-search"></i> 搜索
+                    </button>
+                    <button type="button" class="layui-btn layui-btn-primary" data-type="reset">
+                        <i class="layui-icon layui-icon-refresh"></i> 重置
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="layui-card-body">
+            <table id="roleTable" lay-filter="roleTable"></table>
         </div>
     </div>
 
-    <!-- 列表 -->
-    <div class="layui-card">
-        <div class="layui-card-body">
-            <table id="LAY-role-manage" lay-filter="LAY-role-manage"></table>
-        </div>
-    </div>
-
-    <!-- 工具栏模板 -->
-    <script type="text/html" id="LAY-role-toolbar">
-        <div class="layui-btn-container">
-            @if (Model.CanCreate)
-            {
-                <button class="layui-btn layui-btn-sm" lay-event="add"><i class="layui-icon layui-icon-add-1"></i>新增</button>
-            }
-            @if (Model.CanDelete)
-            {
-                <button class="layui-btn layui-btn-sm layui-btn-danger" lay-event="batchDelete"><i class="layui-icon layui-icon-delete"></i>批量删除</button>
-            }
-        </div>
+    <script type="text/html" id="roleTableToolbar">
+        @if (Model.CanCreate)
+        {
+            <button type="button" class="layui-btn layui-btn-sm" data-type="add">
+                <i class="layui-icon layui-icon-add-1"></i> 新增角色
+            </button>
+        }
+        @if (Model.CanDelete)
+        {
+            <button type="button" class="layui-btn layui-btn-sm layui-btn-danger" data-type="batchDelete">
+                <i class="layui-icon layui-icon-delete"></i> 批量删除
+            </button>
+        }
     </script>
 
-    <!-- 行操作模板 -->
-    <script type="text/html" id="LAY-role-row-ops">
-        <div class="layui-btn-container">
-            @if (Model.CanUpdate)
-            {
-                <a class="layui-btn layui-btn-xs" lay-event="edit"><i class="layui-icon layui-icon-edit"></i>编辑</a>
-            }
-            @if (Model.CanManagePermissions)
-            {
-                <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="perm"><i class="layui-icon layui-icon-password"></i>权限</a>
-            }
-            @if (Model.CanDelete)
-            {
-                <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del"><i class="layui-icon layui-icon-delete"></i>删除</a>
-            }
-        </div>
+    @* 内置（静态）角色由系统维护，页面上的编辑 / 删除按钮仍然渲染，由脚本给出明确提示 *@
+    <script type="text/html" id="roleRowToolbar">
+        <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="detail">
+            <i class="layui-icon layui-icon-form"></i> 查看
+        </a>
+        @if (Model.CanUpdate)
+        {
+            <a class="layui-btn layui-btn-xs" lay-event="edit">
+                <i class="layui-icon layui-icon-edit"></i> 编辑
+            </a>
+        }
+        @if (Model.CanManagePermissions)
+        {
+            <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="permission">
+                <i class="layui-icon layui-icon-auz"></i> 权限配置
+            </a>
+        }
+        @if (Model.CanDelete)
+        {
+            <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="delete">
+                <i class="layui-icon layui-icon-delete"></i> 删除
+            </a>
+        }
     </script>
 
-    <!-- 布尔状态模板 -->
-    <script type="text/html" id="LAY-role-bool-tpl">
-        {{# if(d){ }}
-        <span class="layui-badge layui-bg-green">是</span>
-        {{# } else { }}
-        <span class="layui-badge">否</span>
-        {{# } }}
-    </script>
-
-    <!-- 静态角色模板 -->
-    <script type="text/html" id="LAY-role-static-tpl">
-        {{# if(d.isStatic){ }}
-        <span class="layui-badge layui-bg-orange">静态</span>
-        {{# } else { }}
-        <span class="layui-badge layui-bg-gray">动态</span>
-        {{# } }}
-    </script>
-
-    <!-- 新增 / 编辑表单模板 -->
-    <script type="text/html" id="LAY-role-form-tpl">
-        <form class="layui-form" lay-filter="LAY-role-form" style="padding: 20px 25px 0 5px;">
-            <input type="hidden" name="Id" value="">
-            <input type="hidden" name="ConcurrencyStamp" value="">
-            <div class="layui-form-item">
-                <label class="layui-form-label">角色名称</label>
-                <div class="layui-input-block">
-                    <input type="text" name="Name" lay-verify="required" placeholder="请输入角色名称" autocomplete="off" class="layui-input">
-                </div>
-            </div>
-            <div class="layui-form-item">
-                <label class="layui-form-label">是否默认</label>
-                <div class="layui-input-block">
-                    <input type="checkbox" name="IsDefault" value="true" lay-skin="switch" lay-text="是|否">
-                </div>
-            </div>
-            <div class="layui-form-item">
-                <label class="layui-form-label">是否公共</label>
-                <div class="layui-input-block">
-                    <input type="checkbox" name="IsPublic" value="true" lay-skin="switch" lay-text="是|否">
-                </div>
-            </div>
-            <div class="layui-form-item">
-                <div class="layui-input-block">
-                    <button class="layui-btn" lay-submit lay-filter="LAY-role-form-submit">保存</button>
-                    <button type="button" class="layui-btn layui-btn-primary" id="LAY-role-form-cancel">取消</button>
-                </div>
-            </div>
-        </form>
-    </script>
-
-    <script src="/lib/layui-admin/layui/layui.js"></script>
+    <script src="~/lib/layui-admin/layui/layui.js"></script>
+    <script src="~/js/admin-ui.js"></script>
     <script>
-        layui.config({ base: '/lib/layui-admin/', version: true }).use(['index', 'table', 'form', 'layer'], function () {
-            var $ = layui.jquery;
+        layui.use(['table', 'form', 'layer'], function () {
+            var $ = layui.$;
             var table = layui.table;
             var form = layui.form;
             var layer = layui.layer;
 
-            var TABLE_ID = 'LAY-role-manage';
             var urls = {
-                list: '@Url.Action("GetList", "Roles", new { area = "Admin" })',
-                create: '@Url.Action("Create", "Roles", new { area = "Admin" })',
-                update: '@Url.Action("Update", "Roles", new { area = "Admin" })',
-                del: '@Url.Action("Delete", "Roles", new { area = "Admin" })',
-                batchDelete: '@Url.Action("BatchDelete", "Roles", new { area = "Admin" })',
-                permissions: '@Url.Action("Index", "Permissions", new { area = "Admin" })'
+                list: '@Url.Action("GetList", "Roles", area)',
+                create: '@Url.Action("Create", "Roles", area)',
+                edit: '@Url.Action("Edit", "Roles", area)',
+                detail: '@Url.Action("Detail", "Roles", area)',
+                del: '@Url.Action("Delete", "Roles", area)',
+                batchDelete: '@Url.Action("BatchDelete", "Roles", area)',
+                // 权限配置不再经过独立的权限管理页，直接打开权限树弹层
+                permission: '@Url.Action("Configure", "Permissions", area)'
             };
 
-            var activeForm = null;   // 当前弹出表单的 jQuery 对象
-            var activeIndex = null;  // 当前弹层索引
-
-            // 统一 POST 请求封装（layui {code, msg} 契约）
-            function api(url, data, done) {
-                var idx = layer.load(1);
-                $.ajax({
-                    url: url,
-                    type: 'POST',
-                    data: data,
-                    dataType: 'json',
-                    success: function (res) {
-                        layer.close(idx);
-                        if (res && res.code === 0) { done(res); }
-                        else { layer.msg((res && res.msg) || '操作失败', { icon: 2 }); }
-                    },
-                    error: function () {
-                        layer.close(idx);
-                        layer.msg('网络异常，请稍后重试', { icon: 2 });
-                    }
-                });
+            function boolBadge(value) {
+                return value
+                    ? '<span class="layui-badge layui-bg-green">是</span>'
+                    : '<span class="layui-badge layui-bg-gray">否</span>';
             }
 
-            // 渲染表格
-            table.render({
-                elem: '#' + TABLE_ID,
+            var tableIns = table.render({
+                elem: '#roleTable',
+                id: 'roleTable',
                 url: urls.list,
                 method: 'get',
-                toolbar: '#LAY-role-toolbar',
-                defaultToolbar: ['filter'],
+                toolbar: '#roleTableToolbar',
+                defaultToolbar: ['filter', 'print'],
+                height: 'full-' + AdminUI.fullHeightGap($('#roleTable')),
                 page: true,
                 limit: 10,
-                limits: [10, 20, 30, 50, 100],
+                limits: [10, 20, 50, 100],
+                cellMinWidth: 90,
+                text: { none: '暂无数据' },
                 cols: [[
                     { type: 'checkbox', fixed: 'left' },
-                    { field: 'name', title: '角色名称', minWidth: 200, sort: true },
-                    { field: 'isDefault', title: '是否默认', width: 120, sort: true, templet: '#LAY-role-bool-tpl' },
-                    { field: 'isPublic', title: '是否公共', width: 120, sort: true, templet: '#LAY-role-bool-tpl' },
-                    { field: 'isStatic', title: '类型', width: 110, sort: true, templet: '#LAY-role-static-tpl' },
-                    { title: '操作', width: 180, toolbar: '#LAY-role-row-ops', fixed: 'right' }
+                    { field: 'name', title: '角色名称', minWidth: 200, sort: true, templet: function (d) { return AdminUI.escapeHtml(d.name); } },
+                    { field: 'isDefault', title: '默认角色', width: 110, align: 'center', sort: true, templet: function (d) { return boolBadge(d.isDefault); } },
+                    { field: 'isPublic', title: '公共角色', width: 110, align: 'center', sort: true, templet: function (d) { return boolBadge(d.isPublic); } },
+                    {
+                        field: 'isStatic', title: '类型', width: 110, align: 'center', sort: true, templet: function (d) {
+                            return d.isStatic
+                                ? '<span class="layui-badge layui-bg-orange">内置</span>'
+                                : '<span class="layui-badge layui-bg-cyan">自定义</span>';
+                        }
+                    },
+                    { field: 'creationTime', title: '创建时间', width: 170, sort: true, templet: function (d) { return AdminUI.formatDate(d.creationTime); } },
+                    // 操作列宽度需容纳 查看 / 编辑 / 权限配置 / 删除 四个按钮，过窄会被单元格裁切
+                    { title: '操作', width: 330, align: 'center', fixed: 'right', toolbar: '#roleRowToolbar' }
                 ]]
             });
 
-            // 搜索
-            form.on('submit(LAY-role-search-submit)', function (data) {
-                table.reload(TABLE_ID, { where: data.field, page: { curr: 1 } });
+            form.on('submit(roleSearch)', function (data) {
+                tableIns.reload({ where: { filter: data.field.filter }, page: { curr: 1 } });
                 return false;
             });
 
-            // 重置
-            $('#LAY-role-reset').on('click', function () {
-                $('form[lay-filter="LAY-role-search"] input[name="Filter"]').val('');
-                table.reload(TABLE_ID, { where: {}, page: { curr: 1 } });
-            });
+            var active = {
+                add: function () {
+                    AdminUI.openFormLayer({
+                        url: urls.create,
+                        title: '新增角色',
+                        area: ['520px', '380px'],
+                        onSaved: function () { tableIns.reload(); }
+                    });
+                },
 
-            // 打开新增 / 编辑弹窗
-            function openRoleForm(title, role) {
-                layer.open({
-                    type: 1,
-                    title: title,
-                    area: ['480px', '360px'],
-                    content: $('#LAY-role-form-tpl').html(),
-                    success: function (layero, index) {
-                        var $layer = $(layero);
-                        var $form = $layer.find('form');
-                        activeForm = $form;
-                        activeIndex = index;
-
-                        if (role) {
-                            $form.find('input[name="Id"]').val(role.id || '');
-                            $form.find('input[name="ConcurrencyStamp"]').val(role.concurrencyStamp || '');
-                            $form.find('input[name="Name"]').val(role.name || '');
-                            $form.find('input[name="IsDefault"]').prop('checked', role.isDefault === true);
-                            $form.find('input[name="IsPublic"]').prop('checked', role.isPublic === true);
-                        } else {
-                            $form.find('input[name="IsDefault"]').prop('checked', false);
-                            $form.find('input[name="IsPublic"]').prop('checked', true);
-                        }
-
-                        form.render();
-
-                        $form.find('#LAY-role-form-cancel').on('click', function () {
-                            layer.close(index);
-                        });
-                    }
-                });
-            }
-
-            // 保存（新增 / 编辑共用）
-            form.on('submit(LAY-role-form-submit)', function (data) {
-                var id = activeForm ? activeForm.find('input[name="Id"]').val() : '';
-
-                var payload = {
-                    id: id || null,
-                    name: data.field.Name,
-                    isDefault: activeForm ? activeForm.find('input[name="IsDefault"]').prop('checked') : false,
-                    isPublic: activeForm ? activeForm.find('input[name="IsPublic"]').prop('checked') : false,
-                    concurrencyStamp: activeForm ? activeForm.find('input[name="ConcurrencyStamp"]').val() : ''
-                };
-
-                api(id ? urls.update : urls.create, payload, function () {
-                    layer.close(activeIndex);
-                    layer.msg(id ? '更新成功' : '新增成功', { icon: 1 });
-                    table.reload(TABLE_ID);
-                });
-
-                return false;
-            });
-
-            // 工具栏事件
-            table.on('toolbar(' + TABLE_ID + ')', function (obj) {
-                if (obj.event === 'add') {
-                    openRoleForm('新增角色', null);
-                } else if (obj.event === 'batchDelete') {
-                    var checked = table.checkStatus(TABLE_ID).data;
-                    if (checked.length === 0) {
-                        layer.msg('请先选择要删除的角色', { icon: 2 });
+                edit: function (row) {
+                    if (row.isStatic) {
+                        layer.msg('内置角色由系统维护，不支持改名', { offset: '15px', icon: 0 });
                         return;
                     }
-                    var names = checked.map(function (d) { return d.name; }).join('、');
-                    layer.confirm('确定删除选中的 ' + checked.length + ' 个角色吗？（' + names + '）', { icon: 3, title: '提示' }, function (index) {
-                        layer.close(index);
-                        var ids = checked.map(function (d) { return d.id; }).join(',');
-                        api(urls.batchDelete, { ids: ids }, function () {
-                            layer.msg('批量删除成功', { icon: 1 });
-                            table.reload(TABLE_ID);
-                        });
+
+                    AdminUI.openFormLayer({
+                        url: urls.edit + '?id=' + encodeURIComponent(row.id),
+                        title: '编辑角色 - ' + AdminUI.escapeHtml(row.name),
+                        area: ['520px', '380px'],
+                        onSaved: function () { tableIns.reload(); }
                     });
+                },
+
+                detail: function (row) {
+                    AdminUI.openViewLayer({
+                        url: urls.detail + '?id=' + encodeURIComponent(row.id),
+                        title: '角色详情 - ' + AdminUI.escapeHtml(row.name),
+                        area: ['560px', '420px']
+                    });
+                },
+
+                permission: function (row) {
+                    AdminUI.openFormLayer({
+                        url: urls.permission + '?providerName=R&providerKey=' + encodeURIComponent(row.name)
+                            + '&displayName=' + encodeURIComponent(row.name),
+                        title: '角色权限 - ' + AdminUI.escapeHtml(row.name),
+                        area: ['780px', '620px'],
+                        onSaved: function () { tableIns.reload(); }
+                    });
+                },
+
+                delete: function (row) {
+                    if (row.isStatic) {
+                        layer.msg('内置角色不允许删除', { offset: '15px', icon: 0 });
+                        return;
+                    }
+
+                    AdminUI.confirm('确定删除角色「' + AdminUI.escapeHtml(row.name) + '」吗？该角色下的授权会一并清除。', function () {
+                        AdminUI.post(urls.del, { id: row.id }, function () { tableIns.reload(); });
+                    });
+                },
+
+                batchDelete: function () {
+                    var rows = table.checkStatus('roleTable').data;
+
+                    if (rows.length === 0) {
+                        layer.msg('请先勾选要删除的角色', { offset: '15px', icon: 0 });
+                        return;
+                    }
+
+                    // 勾选里只要含内置角色，服务端会整批拒绝，这里先给出提示减少无效请求
+                    var staticNames = rows.filter(function (row) { return row.isStatic; })
+                        .map(function (row) { return row.name; });
+
+                    if (staticNames.length > 0) {
+                        layer.msg('内置角色 ' + staticNames.join('、') + ' 不允许删除', { offset: '15px', icon: 2 });
+                        return;
+                    }
+
+                    AdminUI.confirm('确定删除选中的 ' + rows.length + ' 个角色吗？', function () {
+                        AdminUI.post(urls.batchDelete, {
+                            ids: rows.map(function (row) { return row.id; })
+                        }, function () { tableIns.reload(); });
+                    });
+                },
+
+                reset: function () {
+                    $('input[name="filter"]').val('');
+                    tableIns.reload({ where: { filter: '' }, page: { curr: 1 } });
                 }
+            };
+
+            $(document).on('click', '[data-type]', function () {
+                var type = $(this).data('type');
+
+                return active[type] ? active[type].call(this) : '';
             });
 
-            // 行操作事件
-            table.on('tool(' + TABLE_ID + ')', function (obj) {
-                var data = obj.data;
-                if (obj.event === 'edit') {
-                    if (data.isStatic) {
-                        layer.msg('静态角色不允许编辑', { icon: 2 });
-                        return;
-                    }
-                    openRoleForm('编辑角色 - ' + data.name, data);
-                } else if (obj.event === 'perm') {
-                    layer.open({
-                        type: 2,
-                        title: '角色权限 - ' + data.name,
-                        area: ['760px', '560px'],
-                        maxmin: true,
-                        content: urls.permissions + '?providerName=R&providerKey=' + encodeURIComponent(data.name)
-                    });
-                } else if (obj.event === 'del') {
-                    if (data.isStatic) {
-                        layer.msg('静态角色不允许删除', { icon: 2 });
-                        return;
-                    }
-                    layer.confirm('确定删除角色「' + data.name + '」吗？', { icon: 3, title: '提示' }, function (index) {
-                        layer.close(index);
-                        api(urls.del, { id: data.id }, function () {
-                            layer.msg('删除成功', { icon: 1 });
-                            table.reload(TABLE_ID);
-                        });
-                    });
-                }
+            table.on('tool(roleTable)', function (obj) {
+                return active[obj.event] ? active[obj.event].call(this, obj.data) : '';
             });
         });
     </script>

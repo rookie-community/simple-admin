@@ -1,0 +1,169 @@
+@model Admin.Web.Models.OrganizationUnitFormDto
+@{
+    var isEdit = Model.IsEdit;
+
+    ViewData["Title"] = isEdit ? "编辑机构" : "新增机构";
+    Layout = "_AdminFormLayout";
+
+    // 上级机构用 xm-select 的下拉树单选渲染，这里把机构树转成它需要的 { name, value, children } 结构
+    const string topLabel = "顶级机构（无上级）";
+
+    // xm-select 默认主色是 #009688，与 layui 当前主题不一致，
+    // 这里取其表单控件的选中/聚焦色（layui.css 中的主题色），由脚本写入 xm-select 的 theme.color
+    const string themeColor = "#16b777";
+
+    // 只有真正有下级的节点才输出 children，叶子节点不带该字段，
+    // 否则下拉树会把它们当成「有子节点但为空」的父节点渲染，层级显示不正常
+    object ToNode(Admin.Web.Models.OrganizationUnitOptionDto option)
+    {
+        var node = new Dictionary<string, object>
+        {
+            ["name"] = option.DisplayName,
+            ["value"] = option.Id.ToString()
+        };
+
+        if (option.Children.Count > 0)
+        {
+            node["children"] = option.Children.Select(ToNode).ToList();
+        }
+
+        return node;
+    }
+
+    var parentTree = new List<object>
+    {
+        // 顶级机构作为第一个根节点，空值表示「不指定上级」
+        new Dictionary<string, object>
+        {
+            ["name"] = topLabel,
+            ["value"] = string.Empty
+        }
+    };
+    parentTree.AddRange(Model.Options.Select(ToNode));
+
+    var parentTreeJson = System.Text.Json.JsonSerializer.Serialize(parentTree);
+}
+@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置，本页只保留一个隐藏的提交按钮 *@
+<form id="organizationUnitForm" class="layui-form" method="post"
+      action="@(isEdit ? Url.Action("Update", "OrganizationUnits", new { area = "Admin" }) : Url.Action("Create", "OrganizationUnits", new { area = "Admin" }))">
+
+    @if (isEdit)
+    {
+        <input type="hidden" name="Id" value="@Model.Id" />
+    }
+
+    <div class="layui-form-item">
+        <label class="layui-form-label"><span class="layui-font-red">*</span>机构名称</label>
+        <div class="layui-input-block">
+            <input type="text" name="DisplayName" value="@Model.DisplayName" class="layui-input" autocomplete="off"
+                   placeholder="如：技术部 / 华东大区" lay-verify="required|displayName" lay-verType="tips"
+                   lay-reqtext="请填写机构名称" />
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">上级机构</label>
+        <div class="layui-input-block">
+            @* 下拉树的选中值由脚本同步到下面的隐藏域，随表单一起提交 *@
+            <div id="parentSelect"></div>
+            <input type="hidden" name="ParentId" id="parentIdField"
+                   value="@(Model.ParentId?.ToString() ?? string.Empty)" />
+        </div>
+    </div>
+
+    @if (isEdit)
+    {
+        <div class="layui-form-item">
+            <div class="layui-input-block">
+                <div class="layui-word-aux layui-font-12">把上级改到自身或其下级机构下会被服务端拒绝。</div>
+            </div>
+        </div>
+    }
+
+    @* 隐藏提交按钮：父页面点「保存」时触发，先跑本页校验再抛出 submit 事件 *@
+    <div class="layui-form-item layui-hide">
+        <button type="button" class="layui-btn" lay-submit lay-filter="organizationUnitFormSubmit" id="organizationUnitFormSubmit">提交</button>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/lib/xm-select/dist/xm-select.js"></script>
+    <script>
+        // 上级机构：xm-select 的下拉树 + 单选（radio），选中值写入隐藏域 #parentIdField
+        (function () {
+            var parentTree = @Html.Raw(parentTreeJson);
+            var currentParentId = '@(Model.ParentId?.ToString() ?? string.Empty)';
+            var parentIdField = document.getElementById('parentIdField');
+            var expandedKeys = [];
+
+            // 默认展开全部层级，点开下拉就能看到机构的上下级关系
+            (function collectExpandedKeys(nodes) {
+                (nodes || []).forEach(function (node) {
+                    if (node.children && node.children.length) {
+                        expandedKeys.push(node.value);
+                        collectExpandedKeys(node.children);
+                    }
+                });
+            })(parentTree);
+
+            // 回显：把当前上级标记为选中，下拉框直接显示它的名称
+            (function markSelected(nodes) {
+                (nodes || []).some(function (node) {
+                    if (node.value === currentParentId) {
+                        node.selected = true;
+                        return true;
+                    }
+
+                    return !!(node.children && node.children.length && markSelected(node.children));
+                });
+            })(parentTree);
+
+            xmSelect.render({
+                el: '#parentSelect',
+                data: parentTree,
+                tips: '请选择上级机构',
+                height: '260px',
+                // 单选，点选后立即收起下拉
+                radio: true,
+                clickClose: true,
+                // 重复点击已选中的机构时保持选中（否则会被取消，值退回「无上级」）
+                repeat: true,
+                // 与 layui 当前主题保持一致（layui.css 中表单控件的选中色）
+                theme: {
+                    color: '@themeColor'
+                },
+                // 关键：以下拉树的形式展示机构层级
+                tree: {
+                    show: true,
+                    // strict 必须关掉：开启时选中父节点会把值下钻到它下面的所有子节点，
+                    // 编辑「技术部」这种带下级的机构时，上级会被改成它的某一个末级子机构
+                    strict: false,
+                    // 点击节点即选中（xm-select 下 clickExpand 为 true 时点击父节点会被当成展开/收起，
+                    // 值取不到）；层级改为初始全部展开，见上面的 expandedKeys
+                    clickExpand: false,
+                    clickCheck: true,
+                    showFolderIcon: true,
+                    showLine: true,
+                    indent: 20,
+                    expandedKeys: expandedKeys
+                },
+                on: function (data) {
+                    var selected = (data && data.arr) || [];
+
+                    parentIdField.value = selected.length ? selected[0].value : '';
+                }
+            });
+        })();
+
+        // 规则与服务端输入模型（OrganizationUnitSaveInput）保持一致
+        layui.use(['form'], function () {
+            layui.form.verify({
+                displayName: function (value) {
+                    if (value.length > 128) {
+                        return '机构名称长度不能超过 128 个字符';
+                    }
+                }
+            });
+        });
+    </script>
+}

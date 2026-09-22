@@ -1,0 +1,167 @@
+@model Admin.Web.Models.BackgroundJobIndexViewModel
+@{
+    ViewData["Title"] = "作业队列";
+    Layout = null;
+
+    var area = new { area = "Admin" };
+}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="renderer" content="webkit" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>作业队列 - ADMIN-UI-PRO</title>
+    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/layui-logo.jpg" />
+    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
+    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
+    <link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body class="layui-fluid">
+
+    <div class="layui-card">
+        <div class="layui-form layui-card-header layuiadmin-card-header-auto">
+            <div class="layui-form-item">
+                <div class="layui-inline">
+                    <label class="layui-form-label">作业名</label>
+                    <div class="layui-input-inline" style="width: 220px;">
+                        <input type="text" name="JobName" class="layui-input" autocomplete="off" placeholder="模糊匹配，如 Admin" />
+                    </div>
+                </div>
+                <div class="layui-inline">
+                    <label class="layui-form-label">状态</label>
+                    <div class="layui-input-inline" style="width: 120px;">
+                        <select name="IsAbandoned" lay-filter="jobState">
+                            <option value="">全部</option>
+                            <option value="false">待执行</option>
+                            <option value="true">已放弃</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="layui-inline">
+                    <button class="layui-btn" lay-submit lay-filter="jobSearch">
+                        <i class="layui-icon layui-icon-search"></i> 搜索
+                    </button>
+                    <button type="button" class="layui-btn layui-btn-primary" data-type="reset">
+                        <i class="layui-icon layui-icon-refresh"></i> 重置
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="layui-card-body">
+            <table id="jobTable" lay-filter="jobTable"></table>
+        </div>
+    </div>
+
+    <script type="text/html" id="jobToolbar">
+        <div class="layui-btn-container">
+            <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" data-type="reload">
+                <i class="layui-icon layui-icon-refresh-3"></i> 刷新
+            </button>
+        </div>
+    </script>
+
+    <script type="text/html" id="jobRowToolbar">
+        <a class="layui-btn layui-btn-xs layui-btn-warm" lay-event="retry">
+            <i class="layui-icon layui-icon-refresh-1"></i> 重试
+        </a>
+        <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="delete">
+            <i class="layui-icon layui-icon-delete"></i> 删除
+        </a>
+    </script>
+
+    <script src="~/lib/layui-admin/layui/layui.js"></script>
+    <script src="~/js/admin-ui.js"></script>
+    <script>
+        layui.use(['table', 'form', 'layer'], function () {
+            var $ = layui.$;
+            var table = layui.table;
+            var form = layui.form;
+            var layer = layui.layer;
+
+            var urls = {
+                list: '@Url.Action("GetList", "BackgroundJobs", area)',
+                retry: '@Url.Action("Retry", "BackgroundJobs", area)',
+                remove: '@Url.Action("Delete", "BackgroundJobs", area)'
+            };
+
+            var tableIns = table.render({
+                elem: '#jobTable',
+                id: 'jobTable',
+                url: urls.list,
+                method: 'get',
+                toolbar: '#jobToolbar',
+                defaultToolbar: ['filter'],
+                height: 'full-' + AdminUI.fullHeightGap($('#jobTable')),
+                page: true,
+                limit: 10,
+                limits: [10, 20, 50, 100],
+                cellMinWidth: 90,
+                text: { none: '队列为空，暂无待处理的作业' },
+                cols: [[
+                    { field: 'jobName', title: '作业名', minWidth: 220, templet: function (d) { return AdminUI.escapeHtml(d.jobName) || '—'; } },
+                    {
+                        field: 'jobArgs', title: '作业参数', minWidth: 260, templet: function (d) {
+                            // 参数是序列化后的 JSON 串，可能非常长：截断 100 字符展示，悬浮 title 看全文
+                            var full = AdminUI.escapeHtml(d.jobArgs);
+                            if (!full) {
+                                return '<span class="layui-word-aux">—</span>';
+                            }
+                            if (full.length > 100) {
+                                return '<span title="' + full + '">' + full.substring(0, 100) + '…</span>';
+                            }
+                            return full;
+                        }
+                    },
+                    { field: 'tryCount', title: '重试次数', width: 90, align: 'center' },
+                    {
+                        field: 'isAbandoned', title: '状态', width: 90, align: 'center', templet: function (d) {
+                            return d.isAbandoned
+                                ? '<span class="layui-badge">已放弃</span>'
+                                : '<span class="layui-badge layui-bg-green">待执行</span>';
+                        }
+                    },
+                    { field: 'nextTryTime', title: '下次执行', width: 170, templet: function (d) { return AdminUI.formatDateTime(d.nextTryTime); } },
+                    { field: 'lastTryTime', title: '上次执行', width: 170, templet: function (d) { return d.lastTryTime ? AdminUI.formatDateTime(d.lastTryTime) : '<span class="layui-word-aux">—</span>'; } },
+                    { field: 'creationTime', title: '入队时间', width: 170, templet: function (d) { return AdminUI.formatDateTime(d.creationTime); } },
+                    { title: '操作', width: 150, align: 'center', fixed: 'right', toolbar: '#jobRowToolbar' }
+                ]]
+            });
+
+            form.on('submit(jobSearch)', function (data) {
+                tableIns.reload({ where: data.field, page: { curr: 1 } });
+                return false;
+            });
+
+            table.on('tool(jobTable)', function (obj) {
+                if (obj.event === 'retry') {
+                    AdminUI.post(urls.retry, { id: obj.data.id }, function () {
+                        tableIns.reload();
+                    });
+                } else if (obj.event === 'delete') {
+                    AdminUI.confirm('确定从队列删除该作业？删除后 worker 不再拾取，且无法恢复。', function () {
+                        AdminUI.post(urls.remove, { id: obj.data.id }, function () {
+                            tableIns.reload();
+                        });
+                    });
+                }
+            });
+
+            $(document).on('click', '[data-type]', function () {
+                var type = $(this).data('type');
+
+                if (type === 'reload') {
+                    tableIns.reload();
+                } else if (type === 'reset') {
+                    $('#jobTable').closest('.layui-card').find('input').val('');
+                    $('#jobTable').closest('.layui-card').find('select').val('');
+                    form.render('select');
+                    tableIns.reload({ where: {}, page: { curr: 1 } });
+                }
+            });
+        });
+    </script>
+</body>
+</html>

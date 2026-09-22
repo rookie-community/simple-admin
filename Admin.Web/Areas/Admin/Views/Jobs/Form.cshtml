@@ -1,0 +1,137 @@
+@model Admin.Web.Models.JobFormDto
+@{
+    var isEdit = Model.IsEdit;
+
+    ViewData["Title"] = isEdit ? "编辑任务" : "新增任务";
+    Layout = "_AdminFormLayout";
+}
+@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置，本页只保留一个隐藏的提交按钮 *@
+<form id="jobForm" class="layui-form" method="post"
+      action="@(isEdit ? Url.Action("Update", "Jobs", new { area = "Admin" }) : Url.Action("Create", "Jobs", new { area = "Admin" }))">
+
+    <div class="layui-form-item">
+        <label class="layui-form-label"><span class="layui-font-red">*</span>任务名称</label>
+        <div class="layui-input-block">
+            @if (isEdit)
+            {
+                @* 名称 + 分组构成作业标识，改动等于换一个任务，因此编辑时只读 *@
+                <input type="text" name="Name" value="@Model.Name" class="layui-input layui-disabled" readonly />
+            }
+            else
+            {
+                <input type="text" name="Name" value="@Model.Name" class="layui-input" autocomplete="off"
+                       placeholder="如 cleanup-temp-files" lay-verify="required|jobName" lay-verType="tips"
+                       lay-reqtext="请填写任务名称" />
+            }
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">任务分组</label>
+        <div class="layui-input-block">
+            @if (isEdit)
+            {
+                <input type="text" name="Group" value="@Model.Group" class="layui-input layui-disabled" readonly />
+            }
+            else
+            {
+                <input type="text" name="Group" value="@Model.Group" class="layui-input" autocomplete="off"
+                       placeholder="留空使用默认分组 @Admin.Jobs.ScheduledJobSeeder.DefaultGroup" />
+            }
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label"><span class="layui-font-red">*</span>作业类型</label>
+        <div class="layui-input-block">
+            @if (isEdit)
+            {
+                <input type="text" value="@Model.JobTypeName" class="layui-input layui-disabled" readonly />
+                <div class="layui-word-aux layui-font-12">作业类型不可修改；需要换类型请删除后重新创建。</div>
+            }
+            else
+            {
+                <select name="JobTypeName" lay-filter="jobType" lay-verify="required" lay-reqtext="请选择作业类型">
+                    @foreach (var type in Model.JobTypes)
+                    {
+                        if (type.TypeName == Model.JobTypeName)
+                        {
+                            <option value="@type.TypeName" data-cron="@type.DefaultCron" selected>@type.DisplayName</option>
+                        }
+                        else
+                        {
+                            <option value="@type.TypeName" data-cron="@type.DefaultCron">@type.DisplayName</option>
+                        }
+                    }
+                </select>
+                <div class="layui-word-aux layui-font-12" id="jobTypeDesc"></div>
+            }
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label"><span class="layui-font-red">*</span>Cron 表达式</label>
+        <div class="layui-input-block">
+            <input type="text" name="CronExpression" value="@Model.CronExpression" class="layui-input" autocomplete="off"
+                   placeholder="如 0 0/5 * * * ?（秒 分 时 日 月 周）" lay-verify="required|cron" lay-verType="tips"
+                   lay-reqtext="请填写 Cron 表达式" />
+            <div class="layui-word-aux layui-font-12">支持 6 或 7 段：秒 分 时 日 月 周 [年]</div>
+        </div>
+    </div>
+
+    <div class="layui-form-item layui-form-text">
+        <label class="layui-form-label">任务说明</label>
+        <div class="layui-input-block">
+            <textarea name="Description" class="layui-textarea" placeholder="这个任务做什么（可留空）">@Model.Description</textarea>
+        </div>
+    </div>
+
+    @* 隐藏提交按钮：父页面点「保存」时触发，先跑本页校验再抛出 submit 事件 *@
+    <div class="layui-form-item layui-hide">
+        <button type="button" class="layui-btn" lay-submit lay-filter="jobFormSubmit" id="jobFormSubmit">提交</button>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        // 规则与服务端输入模型（JobSaveInput / CreateJobInput / UpdateJobInput）保持一致
+        layui.use(['form'], function () {
+            var $ = layui.$;
+            var form = layui.form;
+
+            form.verify({
+                jobName: function (value) {
+                    if (value.length > 64) {
+                        return '任务名称长度不能超过 64 个字符';
+                    }
+                },
+                cron: function (value) {
+                    // 只做粗校验，真正的合法性由服务端的 CronExpression.IsValidExpression 把关
+                    if (value.split(/\s+/).length < 6) {
+                        return 'Cron 表达式至少需要 6 段';
+                    }
+                }
+            });
+
+            function syncTypeHint() {
+                var option = $('select[name="JobTypeName"]').find('option:selected');
+
+                $('#jobTypeDesc').text(option.length ? '默认周期：' + option.data('cron') : '');
+            }
+
+            // 切换作业类型时，用该类型的默认 Cron 预填表达式，减少手工输入
+            form.on('select(jobType)', function (data) {
+                var option = $(data.elem).find('option:selected');
+
+                if (option.data('cron')) {
+                    $('input[name="CronExpression"]').val(option.data('cron'));
+                }
+
+                syncTypeHint();
+            });
+
+            form.render('select');
+            syncTypeHint();
+        });
+    </script>
+}

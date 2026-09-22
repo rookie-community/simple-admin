@@ -1,8 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Volo.Abp.Application.Dtos;
@@ -23,7 +21,9 @@ namespace Admin.AuditLogs
 
         public async Task<AuditLogDto> GetDetailAsync(Guid id, CancellationToken cancellationToken = default)
         {
-            var auditLog = await _auditLogRepository.GetAsync(id, cancellationToken: cancellationToken);
+            // 详情需要 Actions（方法调用链与入参），列表页不需要，因此这里显式带出关联数据
+            var auditLog = await _auditLogRepository.GetAsync(id, includeDetails: true, cancellationToken: cancellationToken);
+
             return ObjectMapper.Map<AuditLog, AuditLogDto>(auditLog);
         }
 
@@ -31,7 +31,7 @@ namespace Admin.AuditLogs
         {
             if (input.Sorting.IsNullOrWhiteSpace())
             {
-                input.Sorting = nameof(AuditLog.ExecutionTime) + " " + "DESC";
+                input.Sorting = nameof(AuditLog.ExecutionTime) + " DESC";
             }
 
             var auditLogs = await _auditLogRepository.GetListAsync(input.Sorting,
@@ -47,6 +47,7 @@ namespace Admin.AuditLogs
                                                                    httpStatusCode: input.HttpStatusCode,
                                                                    applicationName: input.ApplicationName,
                                                                    clientIpAddress: input.ClientIpAddress,
+                                                                   hasException: input.HasException,
                                                                    cancellationToken: cancellationToken);
 
             var totalCount = await _auditLogRepository.GetCountAsync(startTime: input.StartTime,
@@ -59,18 +60,10 @@ namespace Admin.AuditLogs
                                                                    httpStatusCode: input.HttpStatusCode,
                                                                    applicationName: input.ApplicationName,
                                                                    clientIpAddress: input.ClientIpAddress,
+                                                                   hasException: input.HasException,
                                                                    cancellationToken: cancellationToken);
-            return new PagedResultDto<AuditLogDto>(totalCount, ObjectMapper.Map<List<AuditLog>, List<AuditLogDto>>(auditLogs));
-        }
 
-        private Expression<Func<AuditLog, bool>> GetListFilter(GetAuditLogListInput model)
-        {
-            var filter = PredicateBuilder.New<AuditLog>(true);
-            if (!string.IsNullOrWhiteSpace(model.Url))
-            {
-                filter = filter.And(x => x.HttpMethod.Equals(model.Url));
-            }
-            return filter;
+            return new PagedResultDto<AuditLogDto>(totalCount, ObjectMapper.Map<List<AuditLog>, List<AuditLogDto>>(auditLogs));
         }
     }
 }

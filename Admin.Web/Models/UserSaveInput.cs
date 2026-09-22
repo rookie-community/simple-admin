@@ -21,6 +21,6 @@ public class UserSaveInput
     public bool IsActive { get; set; }
     public bool LockoutEnabled { get; set; }
 
-    /// <summary>角色名列表，逗号分隔。</summary>
-    public string? RoleNames { get; set; }
+    /// <summary>角色名列表；表单里的多选框以同名重复字段提交，模型绑定会自动汇成数组。</summary>
+    public string[]? RoleNames { get; set; }
 }

@@ -1,0 +1,60 @@
+@model Admin.Web.Models.RoleDetailDto
+@{
+    ViewData["Title"] = "角色详情";
+    Layout = "_AdminFormLayout";
+}
+@* 只读弹层：由列表页以 layer.open({ type: 2 }) 打开，按钮条只有一个「关闭」 *@
+<ul class="admin-detail-list">
+    <li>
+        <label>角色名称</label>
+        <div>@Model.Name</div>
+    </li>
+    <li>
+        <label>类型</label>
+        <div>
+            @if (Model.IsStatic)
+            {
+                <span class="layui-badge layui-bg-orange">内置角色</span>
+                <span class="layui-word-aux layui-font-12">由系统维护，不允许改名与删除</span>
+            }
+            else
+            {
+                <span class="layui-badge layui-bg-cyan">自定义角色</span>
+            }
+        </div>
+    </li>
+    <li>
+        <label>默认角色</label>
+        <div>
+            @if (Model.IsDefault)
+            {
+                <span class="layui-badge layui-bg-green">是</span>
+            }
+            else
+            {
+                <span class="layui-badge layui-bg-gray">否</span>
+            }
+        </div>
+    </li>
+    <li>
+        <label>公共角色</label>
+        <div>
+            @if (Model.IsPublic)
+            {
+                <span class="layui-badge layui-bg-green">是</span>
+            }
+            else
+            {
+                <span class="layui-badge layui-bg-gray">否</span>
+            }
+        </div>
+    </li>
+    <li>
+        <label>创建时间</label>
+        <div>@Model.CreationTime.ToString("yyyy-MM-dd HH:mm:ss")</div>
+    </li>
+    <li>
+        <label>内部 ID</label>
+        <div class="layui-word-aux layui-font-12">@Model.Id</div>
+    </li>
+</ul>

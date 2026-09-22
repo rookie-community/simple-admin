@@ -2,7 +2,7 @@
     ViewData["Title"] = "控制台";
     Layout = null;
 }
-
+@inject Microsoft.Extensions.Localization.IStringLocalizer<Admin.Localization.AdminResource> L
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -17,6 +17,23 @@
     <link href="~/lib/layui-admin/admin-ui/css/admin.css" rel="stylesheet">
 </head>
 <body class="layui-fluid">
+    @* T04/Q6：功能驱动的"聊天控制台"演示入口。显隐数据源 = /api/abp/application-configuration 的
+       features 节（Admin.EnableChatConsole 已标 isVisibleToClients=true），页面加载取一次，开关后刷新生效。
+       仅演示入口，不牵动真实业务菜单。 *@
+    <div class="layui-card" id="chatConsoleCard" style="display: none;">
+        <div class="layui-card-header">
+            @L["Home:ChatConsole:Title"].Value
+        </div>
+        <div class="layui-card-body">
+            <div class="layui-word-aux" style="padding-bottom: 10px;">
+                @L["Home:ChatConsole:Description"].Value
+            </div>
+            <button type="button" class="layui-btn layui-btn-normal" id="openChatConsoleBtn">
+                <i class="layui-icon layui-icon-dialogue"></i> @L["Home:ChatConsole:Open"].Value
+            </button>
+        </div>
+    </div>
+
     <div class="layui-card">
         <div class="layui-card-header">
             <script type="text/html" template>
@@ -35,6 +52,32 @@
         layimPath: '../lib/layui-admin/modules/layim/',
         layimResPath: '../lib/layui-admin/modules/layim/res/'
         }).use(['index', 'layedit', 'layim'], function () {
+
+        // Feature 驱动演示入口显隐（D7）：读取 application-configuration 下发的 features 节
+        layui.$.ajax({
+        url: '/api/abp/application-configuration',
+        type: 'GET',
+        dataType: 'json'
+        }).done(function (config) {
+        var featureValue = config
+        && config.features
+        && config.features.values
+        ? config.features.values['Admin.EnableChatConsole'] : null;
+
+        if (featureValue === 'true') {
+        layui.$('#chatConsoleCard').show();
+        }
+        });
+
+        // 演示入口点击：复用既有 LayIM AI 对话窗口
+        layui.$(document).on('click', '#openChatConsoleBtn', function () {
+        layui.layim.chat({
+        type: 'ai', id: 'ai',
+        username: `LayIM v${layui.layim.v}`,
+        avatar: '../lib/layui-admin/style/imgs/layui-logo.jpg',
+        new: true, enableLocalChatlog: false
+        });
+        });
 
         layui.layedit.build('edit', {
         height: 320, type: 'GET', uploadImage: {url: 'json/upload.json'}

@@ -22,9 +22,11 @@
     <PackageReference Include="Volo.Abp.TenantManagement.HttpApi.Client" Version="10.6.0" />
   </ItemGroup>
 
-  <ItemGroup>
-    <EmbeddedResource Include="**\*generate-proxy.json" />
-    <Content Remove="**\*generate-proxy.json" />
-  </ItemGroup>
+  <!--
+    B-6：原先此处有 <EmbeddedResource Include="**\*generate-proxy.json" />，
+    但本项目从未生成过 generate-proxy.json（ABP CLI 动态代理产物），该 glob 匹配 0 个文件，
+    属于指向不存在文件的无效 EmbeddedResource 项，故予以移除。若后续使用 `abp generate-proxy`，
+    再按需恢复该项目。
+  -->
 
 </Project>

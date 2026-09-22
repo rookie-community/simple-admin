@@ -1,0 +1,293 @@
+@model Admin.Web.Models.SettingsIndexViewModel
+@inject Microsoft.Extensions.Localization.IStringLocalizer<Admin.Localization.AdminResource> L
+@{
+    // 设置管理页：单页 Tab（邮件/本地化/通用），C-2 允许的例外范式——保存按钮在页内。
+    // Provider 语义随上下文自动判定，页首常驻上下文标识。
+    // 本页自带完整 HTML 文档与 layui 资源，必须置空布局：Areas/Admin/Views/_ViewStart.cshtml
+    // 默认套 Views/Shared/_Layout.cshtml（Bootstrap 模板布局），否则会出现 <html>/<body> 嵌套、
+    // 顶部多出 Bootstrap 导航栏、layui 被塞进 div.container 导致宽度与高度计算失准。
+    ViewData["Title"] = L["Menu:Settings"].Value;
+    Layout = null;
+
+    var area = new { area = "Admin" };
+    var email = Model.Email;
+    var general = Model.General;
+}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="renderer" content="webkit" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - ADMIN-UI-PRO</title>
+    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/layui-logo.jpg" />
+    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
+    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
+    <link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body class="layui-fluid">
+
+    <div class="layui-card">
+        <div class="layui-card-header">
+            @L["Menu:Settings"].Value
+            <span class="admin-card-header-tip layui-font-gray layui-font-12">
+                @L["Settings:Context:Title"].Value：@(email.ContextLabel)
+            </span>
+        </div>
+        <div class="layui-card-body">
+
+            <div class="layui-tab layui-tab-brief" lay-filter="settingsTab">
+                <ul class="layui-tab-title">
+                    <li class="layui-this">@L["Settings:Tab:Email"].Value</li>
+                    <li>@L["Settings:Tab:Localization"].Value</li>
+                    <li>@L["Settings:Tab:General"].Value</li>
+                </ul>
+                <div class="layui-tab-content">
+
+                    @* ---------------- 邮件 Tab ---------------- *@
+                    <div class="layui-tab-item layui-show">
+                        <form class="layui-form" id="emailSettingsForm"
+                              action="@Url.Action("SaveEmailSettings", "Settings", area)" method="post">
+
+                            <div class="layui-form-item">
+                                <label class="layui-form-label"><span class="layui-font-red">*</span>@L["Settings:SmtpHost"].Value</label>
+                                <div class="layui-input-block" style="max-width: 420px;">
+                                    <input type="text" name="SmtpHost" value="@email.SmtpHost" class="layui-input" autocomplete="off" />
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <label class="layui-form-label"><span class="layui-font-red">*</span>@L["Settings:SmtpPort"].Value</label>
+                                <div class="layui-input-block" style="max-width: 420px;">
+                                    <input type="text" name="SmtpPort" value="@email.SmtpPort" class="layui-input" autocomplete="off" />
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">@L["Settings:SmtpUserName"].Value</label>
+                                <div class="layui-input-block" style="max-width: 420px;">
+                                    <input type="text" name="SmtpUserName" value="@email.SmtpUserName" class="layui-input" autocomplete="off" />
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">@L["Settings:SmtpPassword"].Value</label>
+                                <div class="layui-input-inline" style="max-width: 280px;">
+                                    <input type="password" name="SmtpPassword" value="" class="layui-input" autocomplete="new-password"
+                                           placeholder="@L["Settings:Password:Hint"].Value" />
+                                </div>
+                                <div class="layui-form-mid layui-word-aux">
+                                    @(email.HasPassword ? L["Settings:Password:Set"].Value : L["Settings:Password:NotSet"].Value)
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">@L["Settings:SmtpDomain"].Value</label>
+                                <div class="layui-input-block" style="max-width: 420px;">
+                                    <input type="text" name="SmtpDomain" value="@email.SmtpDomain" class="layui-input" autocomplete="off" />
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">@L["Settings:SmtpEnableSsl"].Value</label>
+                                <div class="layui-input-block" style="padding-top: 8px;">
+                                    <input type="checkbox" name="SmtpEnableSsl" value="true" lay-skin="switch" lay-text="ON|OFF" @(email.SmtpEnableSsl ? "checked" : "") />
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">@L["Settings:SmtpUseDefaultCredentials"].Value</label>
+                                <div class="layui-input-block" style="padding-top: 8px;">
+                                    <input type="checkbox" name="SmtpUseDefaultCredentials" value="true" lay-skin="switch" lay-text="ON|OFF" @(email.SmtpUseDefaultCredentials ? "checked" : "") />
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <label class="layui-form-label"><span class="layui-font-red">*</span>@L["Settings:DefaultFromAddress"].Value</label>
+                                <div class="layui-input-block" style="max-width: 420px;">
+                                    <input type="text" name="DefaultFromAddress" value="@email.DefaultFromAddress" class="layui-input" autocomplete="off" />
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">@L["Settings:DefaultFromDisplayName"].Value</label>
+                                <div class="layui-input-block" style="max-width: 420px;">
+                                    <input type="text" name="DefaultFromDisplayName" value="@email.DefaultFromDisplayName" class="layui-input" autocomplete="off" />
+                                </div>
+                            </div>
+
+                            @* 测试邮件（P1）：收件人必填，主题/正文可选 *@
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">@L["Settings:TestEmail:Target"].Value</label>
+                                <div class="layui-input-inline" style="max-width: 300px;">
+                                    <input type="text" name="TestTargetEmailAddress" class="layui-input" autocomplete="off" />
+                                </div>
+                                <div class="layui-input-inline" style="max-width: 160px;">
+                                    <input type="text" name="TestSubject" class="layui-input" placeholder="@L["Settings:TestEmail:Subject"].Value" autocomplete="off" />
+                                </div>
+                                <div class="layui-input-inline" style="max-width: 160px;">
+                                    <input type="text" name="TestBody" class="layui-input" placeholder="@L["Settings:TestEmail:Body"].Value" autocomplete="off" />
+                                </div>
+                                <button type="button" class="layui-btn layui-btn-primary" data-type="sendTestEmail">
+                                    <i class="layui-icon layui-icon-email"></i> @L["Settings:TestEmail:Button"].Value
+                                </button>
+                            </div>
+
+                            <div class="layui-form-item layui-word-aux layui-font-12">
+                                @L["Settings:TestEmail:Hint"].Value
+                            </div>
+
+                            <div class="layui-form-item">
+                                <div class="layui-input-block">
+                                    <button type="button" class="layui-btn" lay-submit lay-filter="emailSettingsSubmit">
+                                        @L["Settings:Save"].Value
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+
+                    @* ---------------- 本地化 Tab ---------------- *@
+                    <div class="layui-tab-item">
+                        <form class="layui-form" id="generalSettingsForm"
+                              action="@Url.Action("SaveGeneralSettings", "Settings", area)" method="post">
+
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">@L["Settings:DefaultLanguage"].Value</label>
+                                <div class="layui-input-block" style="max-width: 300px;">
+                                    <select name="DefaultLanguage" lay-filter="defaultLanguage">
+                                        @{
+                                            var languages = new Dictionary<string, string>
+                                            {
+                                                [""] = "—",
+                                                ["zh-Hans"] = "简体中文",
+                                                ["zh-Hant"] = "繁體中文",
+                                                ["en"] = "English"
+                                            };
+                                            var currentLanguage = string.IsNullOrWhiteSpace(general.DefaultLanguage) ? "" : general.DefaultLanguage;
+                                        }
+                                        @foreach (var lang in languages)
+                                        {
+                                            var isSelected = lang.Key == currentLanguage ? " selected=\"selected\"" : "";
+                                            @Html.Raw($"<option value=\"{lang.Key}\"{isSelected}>{System.Net.WebUtility.HtmlEncode(lang.Value)}</option>")
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <div class="layui-input-block">
+                                    <button type="button" class="layui-btn" lay-submit lay-filter="generalSettingsSubmit">
+                                        @L["Settings:Save"].Value
+                                    </button>
+                                    <span class="layui-word-aux layui-font-12">@L["Settings:Language:Hint"].Value</span>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+
+                    @* ---------------- 通用 Tab（U6：最小化 = 时区 + 占位） ---------------- *@
+                    <div class="layui-tab-item">
+                        <form class="layui-form" id="timezoneSettingsForm"
+                              action="@Url.Action("SaveGeneralSettings", "Settings", area)" method="post">
+
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">@L["Settings:TimeZone"].Value</label>
+                                <div class="layui-input-block" style="max-width: 300px;">
+                                    <select name="TimeZone" lay-filter="timeZone">
+                                        @{
+                                            var timeZones = new[] { "", "UTC", "Asia/Shanghai", "Asia/Hong_Kong", "Asia/Taipei", "Asia/Tokyo", "Europe/London", "America/New_York" };
+                                            var currentTimeZone = general.TimeZone ?? "";
+                                        }
+                                        @foreach (var tz in timeZones)
+                                        {
+                                            var label = string.IsNullOrWhiteSpace(tz) ? "—" : tz;
+                                            var isSelected = tz == currentTimeZone ? " selected=\"selected\"" : "";
+                                            @Html.Raw($"<option value=\"{tz}\"{isSelected}>{label}</option>")
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <div class="layui-input-block">
+                                    <button type="button" class="layui-btn" lay-submit lay-filter="timezoneSettingsSubmit">
+                                        @L["Settings:Save"].Value
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item layui-word-aux layui-font-12">
+                                @L["Settings:General:Placeholder"].Value
+                            </div>
+                        </form>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="~/lib/layui-admin/layui/layui.js"></script>
+    <script src="~/js/admin-ui.js"></script>
+    <script>
+        layui.use(['form', 'layer'], function () {
+            var $ = layui.$;
+            var form = layui.form;
+            var layer = layui.layer;
+
+            var urls = {
+                saveEmail: '@Url.Action("SaveEmailSettings", "Settings", area)',
+                saveGeneral: '@Url.Action("SaveGeneralSettings", "Settings", area)',
+                sendTestEmail: '@Url.Action("SendTestEmail", "Settings", area)'
+            };
+
+            // 邮件 Tab 保存：成功后刷新页面，让「密码已设置」等状态回显最新值
+            form.on('submit(emailSettingsSubmit)', function () {
+                var formEl = $('#emailSettingsForm');
+                AdminUI.post(urls.saveEmail, formEl.serialize(), function () {
+                    window.location.reload();
+                });
+                return false;
+            });
+
+            // 本地化 Tab 保存
+            form.on('submit(generalSettingsSubmit)', function (data) {
+                AdminUI.post(urls.saveGeneral, data.field, function () {
+                    window.location.reload();
+                });
+                return false;
+            });
+
+            // 通用 Tab（时区）保存
+            form.on('submit(timezoneSettingsSubmit)', function (data) {
+                AdminUI.post(urls.saveGeneral, data.field, function () {
+                    window.location.reload();
+                });
+                return false;
+            });
+
+            // 发送测试邮件（Q2：未启用邮件时返回"邮件未启用"，不会假成功）
+            $(document).on('click', '[data-type="sendTestEmail"]', function () {
+                var $container = $(this).closest('.layui-form-item');
+                var target = $container.find('input[name="TestTargetEmailAddress"]').val();
+                var subject = $container.find('input[name="TestSubject"]').val();
+                var body = $container.find('input[name="TestBody"]').val();
+
+                if (!target) {
+                    layer.msg('@L["Settings:TestEmail:TargetRequired"].Value', { icon: 2 });
+                    return;
+                }
+
+                AdminUI.post(urls.sendTestEmail, {
+                    TargetEmailAddress: target,
+                    Subject: subject,
+                    Body: body
+                });
+            });
+        });
+    </script>
+</body>
+</html>

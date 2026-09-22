@@ -51,8 +51,10 @@ public class AdminDomainSharedModule : AbpModule
 
             options.DefaultResourceType = typeof(AdminResource);
 
-            options.Languages.Add(new LanguageInfo("zh-Hans", "zh-Hans", "Chinese (Simplified)"));
-            options.Languages.Add(new LanguageInfo("zh-Hant", "zh-Hant", "Chinese (Traditional)"));
+            // 显示名改为各语言母语名（ABP 10.6.0 的 LanguageInfo 仅提供 3 参构造函数
+            // (cultureName, uiCultureName, displayName)，且无 FlagIcon 属性，故按实际 API 仅设母语名）。
+            options.Languages.Add(new LanguageInfo("zh-Hans", "zh-Hans", "简体中文"));
+            options.Languages.Add(new LanguageInfo("zh-Hant", "zh-Hant", "繁體中文"));
             options.Languages.Add(new LanguageInfo("en", "en", "English"));
 
         });

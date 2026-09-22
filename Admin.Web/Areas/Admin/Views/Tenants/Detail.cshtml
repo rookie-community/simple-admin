@@ -1,0 +1,38 @@
+@model Admin.Web.Models.TenantDetailDto
+@{
+    ViewData["Title"] = "租户详情";
+    Layout = "_AdminFormLayout";
+}
+@* 只读弹层：由列表页以 layer.open({ type: 2 }) 打开，按钮条只有一个「关闭」 *@
+<ul class="admin-detail-list">
+    <li>
+        <label>租户名称</label>
+        <div>@Model.Name</div>
+    </li>
+    <li>
+        <label>数据库</label>
+        <div>
+            @if (Model.HasConnectionString)
+            {
+                <span class="layui-badge layui-bg-green">独立库</span>
+                <span class="layui-word-aux layui-font-12">该租户使用独立的默认连接串</span>
+            }
+            else
+            {
+                <span class="layui-badge layui-bg-gray">共享库</span>
+                <span class="layui-word-aux layui-font-12">未配置独立连接串，回退到主机数据库</span>
+            }
+        </div>
+    </li>
+    @if (Model.HasConnectionString && !string.IsNullOrWhiteSpace(Model.ConnectionString))
+    {
+        <li>
+            <label>连接串</label>
+            <div style="word-break: break-all;">@Model.ConnectionString</div>
+        </li>
+    }
+    <li>
+        <label>内部 ID</label>
+        <div class="layui-word-aux layui-font-12">@Model.Id</div>
+    </li>
+</ul>

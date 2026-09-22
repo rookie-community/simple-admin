@@ -1,0 +1,199 @@
+@model Admin.Web.Models.TenantIndexViewModel
+@{
+    ViewData["Title"] = "租户管理";
+    Layout = null;
+
+    var area = new { area = "Admin" };
+}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="renderer" content="webkit" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>租户管理 - ADMIN-UI-PRO</title>
+    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/layui-logo.jpg" />
+    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
+    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
+    <link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body class="layui-fluid">
+
+    <div class="layui-card">
+        <div class="layui-form layui-card-header layuiadmin-card-header-auto">
+            <div class="layui-form-item">
+                <div class="layui-inline">
+                    <label class="layui-form-label">关键字</label>
+                    <div class="layui-input-inline">
+                        <input type="text" name="filter" class="layui-input" autocomplete="off"
+                               lay-affix="clear" placeholder="租户名称" />
+                    </div>
+                </div>
+                <div class="layui-inline">
+                    <button class="layui-btn" lay-submit lay-filter="tenantSearch">
+                        <i class="layui-icon layui-icon-search"></i> 搜索
+                    </button>
+                    <button type="button" class="layui-btn layui-btn-primary" data-type="reset">
+                        <i class="layui-icon layui-icon-refresh"></i> 重置
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="layui-card-body">
+            <table id="tenantTable" lay-filter="tenantTable"></table>
+        </div>
+    </div>
+
+    <script type="text/html" id="tenantTableToolbar">
+        @if (Model.CanCreate)
+        {
+            <button type="button" class="layui-btn layui-btn-sm" data-type="add">
+                <i class="layui-icon layui-icon-add-1"></i> 新增租户
+            </button>
+        }
+    </script>
+
+    <script type="text/html" id="tenantRowToolbar">
+        <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="detail">
+            <i class="layui-icon layui-icon-form"></i> 查看
+        </a>
+        @if (Model.CanUpdate)
+        {
+            <a class="layui-btn layui-btn-xs" lay-event="edit">
+                <i class="layui-icon layui-icon-edit"></i> 编辑
+            </a>
+        }
+        @if (Model.CanManageConnectionString)
+        {
+            <a class="layui-btn layui-btn-xs layui-btn-warm" lay-event="connection">
+                <i class="layui-icon layui-icon-engine"></i> 连接串
+            </a>
+        }
+        @if (Model.CanDelete)
+        {
+            <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="delete">
+                <i class="layui-icon layui-icon-delete"></i> 删除
+            </a>
+        }
+    </script>
+
+    <script src="~/lib/layui-admin/layui/layui.js"></script>
+    <script src="~/js/admin-ui.js"></script>
+    <script>
+        layui.use(['table', 'form', 'layer'], function () {
+            var $ = layui.$;
+            var table = layui.table;
+            var form = layui.form;
+            var layer = layui.layer;
+
+            var urls = {
+                list: '@Url.Action("GetList", "Tenants", area)',
+                create: '@Url.Action("Create", "Tenants", area)',
+                edit: '@Url.Action("Edit", "Tenants", area)',
+                detail: '@Url.Action("Detail", "Tenants", area)',
+                del: '@Url.Action("Delete", "Tenants", area)',
+                connection: '@Url.Action("ConnectionString", "Tenants", area)',
+                saveConnection: '@Url.Action("SaveConnectionString", "Tenants", area)'
+            };
+
+            // 连接串状态：列表只回显「是否已配置」，真实连接串（含敏感信息）在详情页按权限查看
+            function connectionBadge(has) {
+                return has
+                    ? '<span class="layui-badge layui-bg-green">独立库</span>'
+                    : '<span class="layui-badge layui-bg-gray">共享库</span>';
+            }
+
+            var tableIns = table.render({
+                elem: '#tenantTable',
+                id: 'tenantTable',
+                url: urls.list,
+                method: 'get',
+                toolbar: '#tenantTableToolbar',
+                defaultToolbar: ['filter', 'print'],
+                height: 'full-' + AdminUI.fullHeightGap($('#tenantTable')),
+                page: true,
+                limit: 10,
+                limits: [10, 20, 50, 100],
+                cellMinWidth: 90,
+                text: { none: '暂无数据' },
+                cols: [[
+                    { field: 'name', title: '租户名称', minWidth: 220, sort: true, templet: function (d) { return AdminUI.escapeHtml(d.name); } },
+                    {
+                        field: 'hasConnectionString', title: '连接串', width: 130, align: 'center', templet: function (d) {
+                            return connectionBadge(d.hasConnectionString);
+                        }
+                    },
+                    { field: 'id', title: 'ID', width: 130, templet: function (d) { return AdminUI.shortId(d.id); } },
+                    { title: '操作', width: 320, align: 'center', fixed: 'right', toolbar: '#tenantRowToolbar' }
+                ]]
+            });
+
+            form.on('submit(tenantSearch)', function (data) {
+                tableIns.reload({ where: { filter: data.field.filter }, page: { curr: 1 } });
+                return false;
+            });
+
+            var active = {
+                add: function () {
+                    AdminUI.openFormLayer({
+                        url: urls.create,
+                        title: '新增租户',
+                        area: ['520px', '320px'],
+                        onSaved: function () { tableIns.reload(); }
+                    });
+                },
+
+                edit: function (row) {
+                    AdminUI.openFormLayer({
+                        url: urls.edit + '?id=' + encodeURIComponent(row.id),
+                        title: '编辑租户 - ' + AdminUI.escapeHtml(row.name),
+                        area: ['520px', '320px'],
+                        onSaved: function () { tableIns.reload(); }
+                    });
+                },
+
+                detail: function (row) {
+                    AdminUI.openViewLayer({
+                        url: urls.detail + '?id=' + encodeURIComponent(row.id),
+                        title: '租户详情 - ' + AdminUI.escapeHtml(row.name),
+                        area: ['600px', '420px']
+                    });
+                },
+
+                // 连接串配置：以 iframe 表单页打开，父页面配置「保存 / 取消」
+                connection: function (row) {
+                    AdminUI.openFormLayer({
+                        url: urls.connection + '?id=' + encodeURIComponent(row.id),
+                        title: '连接串 - ' + AdminUI.escapeHtml(row.name),
+                        area: ['640px', '380px'],
+                        onSaved: function () { tableIns.reload(); }
+                    });
+                },
+
+                delete: function (row) {
+                    AdminUI.confirm('确定删除租户「' + AdminUI.escapeHtml(row.name) + '」吗？该租户及其独立数据库不会被物理删除。', function () {
+                        AdminUI.post(urls.del, { id: row.id }, function () { tableIns.reload(); });
+                    });
+                },
+
+                reset: function () {
+                    $('input[name="filter"]').val('');
+                    tableIns.reload({ where: { filter: '' }, page: { curr: 1 } });
+                }
+            };
+
+            $(document).on('click', '[data-type]', function () {
+                var type = $(this).data('type');
+
+                return active[type] ? active[type].call(this) : '';
+            });
+
+            table.on('tool(tenantTable)', function (obj) {
+                return active[obj.event] ? active[obj.event].call(this, obj.data) : '';
+            });
+        });
+    </script>
+</body>
+</html>

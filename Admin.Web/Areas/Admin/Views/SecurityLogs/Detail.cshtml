@@ -1,0 +1,55 @@
+@model Admin.Web.Models.SecurityLogDetailDto
+@{
+    ViewData["Title"] = "安全日志详情";
+    Layout = "_AdminFormLayout";
+}
+@* 只读弹层：由列表页以 layer.open({ type: 2 }) 打开，按钮条只有一个「关闭」 *@
+<ul class="admin-detail-list">
+    <li>
+        <label>时间</label>
+        <div>@Model.CreationTime.ToString("yyyy-MM-dd HH:mm:ss")</div>
+    </li>
+    <li>
+        <label>标识 / 动作</label>
+        <div>
+            <span class="layui-badge layui-bg-blue">@Model.Identity</span>
+            @if (!string.IsNullOrWhiteSpace(Model.Action))
+            {
+                <span class="layui-badge layui-bg-green">@Model.Action</span>
+            }
+        </div>
+    </li>
+    <li>
+        <label>用户</label>
+        <div>
+            @if (string.IsNullOrWhiteSpace(Model.UserName))
+            {
+                <span class="layui-word-aux">匿名（未登录）</span>
+            }
+            else
+            {
+                <span>@Model.UserName</span>
+                @if (Model.UserId.HasValue)
+                {
+                    <span class="layui-word-aux layui-font-12">@Model.UserId</span>
+                }
+            }
+        </div>
+    </li>
+    <li>
+        <label>租户</label>
+        <div>@(string.IsNullOrWhiteSpace(Model.TenantName) ? "宿主" : Model.TenantName)</div>
+    </li>
+    <li>
+        <label>客户端</label>
+        <div>@(string.IsNullOrWhiteSpace(Model.ClientId) ? "—" : Model.ClientId)</div>
+    </li>
+    <li>
+        <label>IP 地址</label>
+        <div>@(string.IsNullOrWhiteSpace(Model.ClientIpAddress) ? "—" : Model.ClientIpAddress)</div>
+    </li>
+    <li>
+        <label>关联 Id</label>
+        <div class="layui-font-12">@(string.IsNullOrWhiteSpace(Model.CorrelationId) ? "—" : Model.CorrelationId)</div>
+    </li>
+</ul>

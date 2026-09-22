@@ -1,0 +1,131 @@
+@model Admin.Web.Models.FeatureIndexViewModel
+@inject Microsoft.Extensions.Localization.IStringLocalizer<Admin.Localization.AdminResource> L
+@{
+    // 功能管理页：租户列表 + 「功能授权」iframe 弹层（C-2 标准范式，子页无保存按钮）。
+    // "已开通功能数"列按 U4 降级显示"—"（避免逐租户查询的 N+1）。
+    // 本页自带完整 HTML 文档与 layui 资源，必须置空布局：Areas/Admin/Views/_ViewStart.cshtml
+    // 默认套 Views/Shared/_Layout.cshtml（Bootstrap 模板布局），否则会出现 <html>/<body> 嵌套、
+    // 顶部多出 Bootstrap 导航栏、layui 被塞进 div.container 导致宽度与高度计算失准。
+    ViewData["Title"] = L["Menu:Features"].Value;
+    Layout = null;
+
+    var area = new { area = "Admin" };
+}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="renderer" content="webkit" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - ADMIN-UI-PRO</title>
+    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/layui-logo.jpg" />
+    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
+    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
+    <link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body class="layui-fluid">
+
+    <div class="layui-card">
+        <div class="layui-form layui-card-header layuiadmin-card-header-auto">
+            <div class="layui-form-item">
+                <div class="layui-inline">
+                    <label class="layui-form-label">@L["Features:Keyword"].Value</label>
+                    <div class="layui-input-inline">
+                        <input type="text" name="filter" class="layui-input" autocomplete="off"
+                               lay-affix="clear" placeholder="@L["Features:TenantName"].Value" />
+                    </div>
+                </div>
+                <div class="layui-inline">
+                    <button class="layui-btn" lay-submit lay-filter="featureSearch">
+                        <i class="layui-icon layui-icon-search"></i> @L["Features:Search"].Value
+                    </button>
+                    <button type="button" class="layui-btn layui-btn-primary" data-type="reset">
+                        <i class="layui-icon layui-icon-refresh"></i> @L["Features:Reset"].Value
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="layui-card-body">
+            <table id="featureTable" lay-filter="featureTable"></table>
+        </div>
+    </div>
+
+    <script type="text/html" id="featureRowToolbar">
+        <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="grant">
+            <i class="layui-icon layui-icon-auz"></i> @L["Features:Grant"].Value
+        </a>
+    </script>
+
+    <script src="~/lib/layui-admin/layui/layui.js"></script>
+    <script src="~/js/admin-ui.js"></script>
+    <script>
+        layui.use(['table', 'form', 'layer'], function () {
+            var $ = layui.$;
+            var table = layui.table;
+            var form = layui.form;
+            var layer = layui.layer;
+
+            var urls = {
+                list: '@Url.Action("GetList", "Features", area)',
+                grant: '@Url.Action("Grant", "Features", area)'
+            };
+
+            var tableIns = table.render({
+                elem: '#featureTable',
+                id: 'featureTable',
+                url: urls.list,
+                method: 'get',
+                defaultToolbar: ['filter', 'print'],
+                height: 'full-' + AdminUI.fullHeightGap($('#featureTable')),
+                page: true,
+                limit: 10,
+                limits: [10, 20, 50, 100],
+                cellMinWidth: 90,
+                text: { none: '暂无数据' },
+                cols: [[
+                    { field: 'name', title: '@L["Features:TenantName"].Value', minWidth: 220, sort: true, templet: function (d) { return AdminUI.escapeHtml(d.name); } },
+                    {
+                        // U4：无批量统计接口，降级显示占位符，避免 N+1
+                        field: 'featureCount', title: '@L["Features:FeatureCount"].Value', width: 150, align: 'center',
+                        templet: function () { return '<span class="layui-word-aux">@L["Features:FeatureCountPlaceholder"].Value</span>'; }
+                    },
+                    { title: '@L["Features:Action"].Value', width: 140, align: 'center', fixed: 'right', toolbar: '#featureRowToolbar' }
+                ]]
+            });
+
+            form.on('submit(featureSearch)', function (data) {
+                tableIns.reload({ where: { filter: data.field.filter }, page: { curr: 1 } });
+                return false;
+            });
+
+            var active = {
+                grant: function (row) {
+                    AdminUI.openFormLayer({
+                        url: urls.grant + '?id=' + encodeURIComponent(row.id),
+                        title: '@L["Features:GrantTitle"].Value - ' + AdminUI.escapeHtml(row.name),
+                        area: ['560px', '460px'],
+                        onSaved: function () { tableIns.reload(); }
+                    });
+                },
+
+                reset: function () {
+                    $('input[name="filter"]').val('');
+                    tableIns.reload({ where: { filter: '' }, page: { curr: 1 } });
+                }
+            };
+
+            $(document).on('click', '[data-type]', function () {
+                var type = $(this).data('type');
+
+                return active[type] ? active[type].call(this) : '';
+            });
+
+            table.on('tool(featureTable)', function (obj) {
+                return active[obj.event] ? active[obj.event].call(this, obj.data) : '';
+            });
+        });
+    </script>
+</body>
+</html>

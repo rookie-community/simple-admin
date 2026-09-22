@@ -122,8 +122,10 @@ public class AdminDbMigrationService : ITransientDependency
                 return false;
             }
         }
-        catch (Exception)
+        catch (Exception e)
         {
+            // 不静默吞异常：路径探测失败时记录日志，便于定位（例如解决方案目录找不到、目录结构变更等）。
+            Logger.LogWarning(e, "Couldn't determinate if the database migrations project exists.");
             return false;
         }
 
@@ -201,9 +203,9 @@ public class AdminDbMigrationService : ITransientDependency
             throw new Exception("Solution folder not found!");
         }
 
-        var srcDirectoryPath = Path.Combine(slnDirectoryPath, "src");
-
-        return Directory.GetDirectories(srcDirectoryPath)
+        // 本项目未使用 ABP 模板默认的 src/ 目录层级，EF Core 项目直接位于解决方案根目录下，
+        // 因此直接在解决方案根目录中查找以 .EntityFrameworkCore 结尾的目录。
+        return Directory.GetDirectories(slnDirectoryPath)
             .FirstOrDefault(d => d.EndsWith(".EntityFrameworkCore"));
     }
 

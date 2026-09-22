@@ -1,6 +1,9 @@
 using Admin.Localization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using Volo.Abp.FeatureManagement;
+using Volo.Abp.Identity;
+using Volo.Abp.SettingManagement;
 using Volo.Abp.UI.Navigation;
 
 namespace Admin.Web.Menus;
@@ -65,12 +68,36 @@ public class AdminMainMenuContributor : IMenuContributor
                     url: "/Admin/OrganizationUnits",
                     icon: "layui-icon-group",
                     order: 3))
+            // 权限配置不再单独设菜单：角色管理 / 用户管理的行内「权限」按钮直接打开权限树
             .AddItem(new ApplicationMenuItem(
-                    "System.Permissions",
-                    localizer["Menu:Permissions"],
-                    url: "/Admin/Permissions",
-                    icon: "layui-icon-password",
-                    order: 4))
+                    "System.ClaimTypes",
+                    localizer["Menu:ClaimTypes"],
+                    url: "/Admin/ClaimTypes",
+                    icon: "layui-icon-tabs",
+                    order: 5,
+                    requiredPermissionName: IdentityPermissions.Users.ManagePermissions))
+            .AddItem(new ApplicationMenuItem(
+                    "System.Tenants",
+                    localizer["Menu:Tenants"],
+                    url: "/Admin/Tenants",
+                    icon: "layui-icon-website",
+                    order: 5))
+            // 设置管理（C-1：复用 SettingManagement.Emailing 权限显隐，零新增权限定义）
+            .AddItem(new ApplicationMenuItem(
+                    "System.Settings",
+                    localizer["Menu:Settings"],
+                    url: "/Admin/Settings",
+                    icon: "layui-icon-set",
+                    order: 6,
+                    requiredPermissionName: SettingManagementPermissions.Emailing))
+            // 功能管理（C-1：复用 FeatureManagement.ManageHostFeatures 权限显隐，零新增权限定义）
+            .AddItem(new ApplicationMenuItem(
+                    "System.Features",
+                    localizer["Menu:Features"],
+                    url: "/Admin/Features",
+                    icon: "layui-icon-component",
+                    order: 7,
+                    requiredPermissionName: FeatureManagementPermissions.ManageHostFeatures))
         );
 
         // 日志审计
@@ -86,6 +113,14 @@ public class AdminMainMenuContributor : IMenuContributor
                 url: "/Admin/AuditLogs",
                 icon: "layui-icon-log",
                 order: 1))
+            // 安全日志（Identity 登录/注销等安全事件；复用 Users.Default 权限显隐，零新增权限定义）
+            .AddItem(new ApplicationMenuItem(
+                "Logs.SecurityLogs",
+                localizer["Menu:SecurityLogs"],
+                url: "/Admin/SecurityLogs",
+                icon: "layui-icon-vercode",
+                order: 2,
+                requiredPermissionName: IdentityPermissions.Users.Default))
         );
 
         // 任务调度
@@ -101,6 +136,14 @@ public class AdminMainMenuContributor : IMenuContributor
                 url: "/Admin/Jobs",
                 icon: "layui-icon-time",
                 order: 1))
+            // 作业队列（B.1：AbpBackgroundJobs 表的队列管理；BackgroundJobsController 与 JobsController
+            // 同款 [Authorize]，零新增权限定义）
+            .AddItem(new ApplicationMenuItem(
+                "Jobs.BackgroundJobs",
+                localizer["Menu:BackgroundJobs"],
+                url: "/Admin/BackgroundJobs",
+                icon: "layui-icon-refresh",
+                order: 2))
         );
     }
 }

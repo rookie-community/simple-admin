@@ -4,6 +4,7 @@ using Admin.Web.Models;
 using Volo.Abp;
 using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.Authorization;
+using Volo.Abp.Domain.Entities;
 using Volo.Abp.Validation;
 
 namespace Admin.Web.Areas.Admin.Controllers;
@@ -40,6 +41,11 @@ public abstract class AdminAreaController : AbpController
             _logger.LogWarning(ex, "无权访问：{Path}", Request.Path);
             return Json(LayuiResult.Error("您没有执行该操作的权限", 403));
         }
+        catch (EntityNotFoundException ex)
+        {
+            _logger.LogWarning(ex, "记录不存在：{Path}", Request.Path);
+            return Json(LayuiResult.Error("记录不存在或已被删除"));
+        }
         catch (BusinessException ex)
         {
             _logger.LogWarning(ex, "业务异常：{Code}", ex.Code);
@@ -51,4 +57,44 @@ public abstract class AdminAreaController : AbpController
             return Json(LayuiResult.Error("服务器内部错误，请稍后重试"));
         }
     }
+
+    /// <summary>
+    /// 渲染页面（列表页 / iframe 表单页）。失败时不再抛到框架，而是返回一个友好的错误页，
+    /// 避免用户在弹层里看到原始异常堆栈。
+    /// </summary>
+    protected async Task<IActionResult> ExecuteViewAsync(Func<Task<IActionResult>> action)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (EntityNotFoundException ex)
+        {
+            _logger.LogWarning(ex, "页面数据不存在：{Path}", Request.Path);
+            return ErrorView("记录不存在或已被删除");
+        }
+        catch (AbpAuthorizationException ex)
+        {
+            _logger.LogWarning(ex, "无权访问：{Path}", Request.Path);
+            return ErrorView("您没有查看该页面的权限");
+        }
+        catch (AbpValidationException ex)
+        {
+            var message = string.Join("；", ex.ValidationErrors.Select(e => e.ErrorMessage).Distinct());
+            _logger.LogWarning(ex, "参数校验失败：{Message}", message);
+            return ErrorView(message);
+        }
+        catch (BusinessException ex)
+        {
+            _logger.LogWarning(ex, "业务异常：{Code}", ex.Code);
+            return ErrorView(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "渲染页面失败：{Path}", Request.Path);
+            return ErrorView("服务器内部错误，请稍后重试");
+        }
+    }
+
+    private IActionResult ErrorView(string message) => View("ErrorPage", message);
 }
