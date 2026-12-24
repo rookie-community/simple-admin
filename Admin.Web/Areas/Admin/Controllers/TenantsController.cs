@@ -1,9 +1,9 @@
+using Admin.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Admin.Web.Models;
 using Volo.Abp.AspNetCore.MultiTenancy;
+using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.MultiTenancy;
 using Volo.Abp.TenantManagement;
@@ -20,7 +20,7 @@ namespace Admin.Web.Areas.Admin.Controllers;
 /// </summary>
 [Area("Admin")]
 [Authorize]
-public class TenantsController : AdminAreaController
+public class TenantsController : AbpController
 {
     private readonly ITenantAppService _tenantAppService;
     private readonly IPermissionChecker _permissionChecker;
@@ -33,9 +33,7 @@ public class TenantsController : AdminAreaController
         IPermissionChecker permissionChecker,
         ITenantStore tenantStore,
         ILogger<TenantsController> logger,
-        IOptions<AbpAspNetCoreMultiTenancyOptions> multiTenancyOptions,
-        ILoggerFactory loggerFactory)
-        : base(loggerFactory)
+        IOptions<AbpAspNetCoreMultiTenancyOptions> multiTenancyOptions)
     {
         _tenantAppService = tenantAppService;
         _permissionChecker = permissionChecker;
@@ -60,207 +58,183 @@ public class TenantsController : AdminAreaController
 
     /// <summary>分页查询租户列表（layui table 数据源）。</summary>
     [HttpGet]
-    public Task<IActionResult> GetList(TenantListQueryInput input)
+    public async Task<LayuiResult> GetList(TenantListQueryInput input)
     {
-        return ExecuteAsync(async () =>
+        var result = await _tenantAppService.GetListAsync(new GetTenantsInput
         {
-            var result = await _tenantAppService.GetListAsync(new GetTenantsInput
-            {
-                Filter = input.Filter,
-                Sorting = BuildSorting(input.Field, input.Order),
-                SkipCount = (Math.Max(input.Page, 1) - 1) * input.Limit,
-                MaxResultCount = input.Limit
-            });
-
-            // 列表以「是否有独立连接串」的布尔态替代真实连接串（敏感信息只在详情页回显）
-            var rows = new List<object>(result.Items.Count);
-
-            foreach (var tenant in result.Items)
-            {
-                var connectionString = await TryGetConnectionStringAsync(tenant.Id);
-
-                rows.Add(new
-                {
-                    tenant.Id,
-                    tenant.Name,
-                    HasConnectionString = !string.IsNullOrWhiteSpace(connectionString),
-                    tenant.ConcurrencyStamp
-                });
-            }
-
-            return LayuiResult.OkTable(result.TotalCount, rows);
+            Filter = input.Filter,
+            Sorting = BuildSorting(input.Field, input.Order),
+            SkipCount = (Math.Max(input.Page, 1) - 1) * input.Limit,
+            MaxResultCount = input.Limit
         });
+
+        // 列表以「是否有独立连接串」的布尔态替代真实连接串（敏感信息只在详情页回显）
+        var rows = new List<object>(result.Items.Count);
+
+        foreach (var tenant in result.Items)
+        {
+            var connectionString = await TryGetConnectionStringAsync(tenant.Id);
+
+            rows.Add(new
+            {
+                tenant.Id,
+                tenant.Name,
+                HasConnectionString = !string.IsNullOrWhiteSpace(connectionString),
+                tenant.ConcurrencyStamp
+            });
+        }
+
+        return LayuiResult.OkTable(result.TotalCount, rows);
     }
 
     /// <summary>新增租户表单页。</summary>
     [HttpGet]
-    public Task<IActionResult> Create()
+    public IActionResult Create()
     {
-        return ExecuteViewAsync(() => Task.FromResult<IActionResult>(View("Form", new TenantFormDto())));
+        return View(new TenantFormDto());
     }
 
     /// <summary>编辑租户表单页。</summary>
     [HttpGet]
-    public Task<IActionResult> Edit(Guid id)
+    public async Task<IActionResult> Edit(Guid id)
     {
-        return ExecuteViewAsync(async () =>
+        var tenant = await _tenantAppService.GetAsync(id);
+
+        var model = new TenantFormDto
         {
-            var tenant = await _tenantAppService.GetAsync(id);
+            Id = tenant.Id,
+            Name = tenant.Name ?? string.Empty,
+            ConcurrencyStamp = tenant.ConcurrencyStamp
+        };
 
-            var model = new TenantFormDto
-            {
-                Id = tenant.Id,
-                Name = tenant.Name ?? string.Empty,
-                ConcurrencyStamp = tenant.ConcurrencyStamp
-            };
-
-            return View("Form", model);
-        });
+        return View(model);
     }
 
     /// <summary>租户详情（只读弹层）；连接串按权限决定是否回显。</summary>
     [HttpGet]
-    public Task<IActionResult> Detail(Guid id)
+    public async Task<IActionResult> Detail(Guid id)
     {
-        return ExecuteViewAsync(async () =>
+        var tenant = await _tenantAppService.GetAsync(id);
+
+        var canManageConnectionString = await _permissionChecker
+            .IsGrantedAsync(TenantManagementPermissions.Tenants.ManageConnectionStrings);
+
+        var connectionString = canManageConnectionString
+            ? await TryGetConnectionStringAsync(id)
+            : null;
+
+        var model = new TenantDetailDto
         {
-            var tenant = await _tenantAppService.GetAsync(id);
+            Id = tenant.Id,
+            Name = tenant.Name ?? string.Empty,
+            HasConnectionString = !string.IsNullOrWhiteSpace(connectionString),
+            ConnectionString = connectionString,
+            ConcurrencyStamp = tenant.ConcurrencyStamp
+        };
 
-            var canManageConnectionString = await _permissionChecker
-                .IsGrantedAsync(TenantManagementPermissions.Tenants.ManageConnectionStrings);
-
-            var connectionString = canManageConnectionString
-                ? await TryGetConnectionStringAsync(id)
-                : null;
-
-            var model = new TenantDetailDto
-            {
-                Id = tenant.Id,
-                Name = tenant.Name ?? string.Empty,
-                HasConnectionString = !string.IsNullOrWhiteSpace(connectionString),
-                ConnectionString = connectionString,
-                ConcurrencyStamp = tenant.ConcurrencyStamp
-            };
-
-            return View(model);
-        });
+        return View(model);
     }
 
     /// <summary>新增租户。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public Task<IActionResult> Create(TenantSaveInput input)
+    public async Task<LayuiResult> Create(TenantSaveInput input)
     {
-        return ExecuteAsync(async () =>
+        if (string.IsNullOrWhiteSpace(input.Name))
         {
-            if (string.IsNullOrWhiteSpace(input.Name))
-            {
-                return LayuiResult.Error("请填写租户名称");
-            }
+            return LayuiResult.Error("请填写租户名称");
+        }
 
-            await _tenantAppService.CreateAsync(new TenantCreateDto
-            {
-                Name = input.Name.Trim(),
-                // 新建租户默认使用与主机相同的管理员账号 / 口令，便于首次进入后台
-                AdminEmailAddress = "admin@abp.io",
-                AdminPassword = "1q2w3E*"
-            });
-
-            return LayuiResult.Ok("新增租户成功");
+        await _tenantAppService.CreateAsync(new TenantCreateDto
+        {
+            Name = input.Name.Trim(),
+            // 新建租户默认使用与主机相同的管理员账号 / 口令，便于首次进入后台
+            AdminEmailAddress = "admin@abp.io",
+            AdminPassword = "1q2w3E*"
         });
+
+        return LayuiResult.Ok("新增租户成功");
     }
 
     /// <summary>更新租户。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public Task<IActionResult> Update(TenantSaveInput input)
+    public async Task<LayuiResult> Update(TenantSaveInput input)
     {
-        return ExecuteAsync(async () =>
+        if (!input.Id.HasValue)
         {
-            if (!input.Id.HasValue)
-            {
-                return LayuiResult.Error("缺少租户 Id");
-            }
+            return LayuiResult.Error("缺少租户 Id");
+        }
 
-            if (string.IsNullOrWhiteSpace(input.Name))
-            {
-                return LayuiResult.Error("请填写租户名称");
-            }
+        if (string.IsNullOrWhiteSpace(input.Name))
+        {
+            return LayuiResult.Error("请填写租户名称");
+        }
 
-            // ABP 的更新 DTO 不带 ConcurrencyStamp，这里按 Id 重新取一份当前值，
-            // 保证服务端乐观并发校验始终基于最新快照。
-            var current = await _tenantAppService.GetAsync(input.Id.Value);
+        // ABP 的更新 DTO 不带 ConcurrencyStamp，这里按 Id 重新取一份当前值，
+        // 保证服务端乐观并发校验始终基于最新快照。
+        var current = await _tenantAppService.GetAsync(input.Id.Value);
 
-            await _tenantAppService.UpdateAsync(input.Id.Value, new TenantUpdateDto
-            {
-                Name = input.Name.Trim(),
-                ConcurrencyStamp = current.ConcurrencyStamp
-            });
-
-            return LayuiResult.Ok("更新租户成功");
+        await _tenantAppService.UpdateAsync(input.Id.Value, new TenantUpdateDto
+        {
+            Name = input.Name.Trim(),
+            ConcurrencyStamp = current.ConcurrencyStamp
         });
+
+        return LayuiResult.Ok("更新租户成功");
     }
 
     /// <summary>删除租户。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public Task<IActionResult> Delete(Guid id)
+    public async Task<LayuiResult> Delete(Guid id)
     {
-        return ExecuteAsync(async () =>
+        if (id == Guid.Empty)
         {
-            if (id == Guid.Empty)
-            {
-                return LayuiResult.Error("缺少租户 Id");
-            }
+            return LayuiResult.Error("缺少租户 Id");
+        }
 
-            await _tenantAppService.DeleteAsync(id);
+        await _tenantAppService.DeleteAsync(id);
 
-            return LayuiResult.Ok("删除租户成功");
-        });
+        return LayuiResult.Ok("删除租户成功");
     }
 
     /// <summary>连接串配置表单页（iframe 弹层专用）；回显当前默认连接串。</summary>
     [HttpGet]
-    public Task<IActionResult> ConnectionString(Guid id)
+    public async Task<IActionResult> ConnectionString(Guid id)
     {
-        return ExecuteViewAsync(async () =>
+        var tenant = await _tenantAppService.GetAsync(id);
+
+        var model = new TenantConnectionStringFormDto
         {
-            var tenant = await _tenantAppService.GetAsync(id);
+            Id = tenant.Id,
+            Name = tenant.Name ?? string.Empty,
+            ConnectionString = await TryGetConnectionStringAsync(id)
+        };
 
-            var model = new TenantConnectionStringFormDto
-            {
-                Id = tenant.Id,
-                Name = tenant.Name ?? string.Empty,
-                ConnectionString = await TryGetConnectionStringAsync(id)
-            };
-
-            return View("ConnectionString", model);
-        });
+        return View("ConnectionString", model);
     }
 
     /// <summary>保存租户的默认数据库连接串（覆盖式；留空表示清除独立连接串）。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public Task<IActionResult> SaveConnectionString(TenantConnectionStringSaveInput input)
+    public async Task<LayuiResult> SaveConnectionString(TenantConnectionStringSaveInput input)
     {
-        return ExecuteAsync(async () =>
+        if (input.Id == Guid.Empty)
         {
-            if (input.Id == Guid.Empty)
-            {
-                return LayuiResult.Error("缺少租户 Id");
-            }
+            return LayuiResult.Error("缺少租户 Id");
+        }
 
-            var connectionString = input.ConnectionString?.Trim();
+        var connectionString = input.ConnectionString?.Trim();
 
-            if (string.IsNullOrWhiteSpace(connectionString))
-            {
-                await _tenantAppService.DeleteDefaultConnectionStringAsync(input.Id);
-                return LayuiResult.Ok("已清除独立连接串，该租户将回退到共享数据库");
-            }
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            await _tenantAppService.DeleteDefaultConnectionStringAsync(input.Id);
+            return LayuiResult.Ok("已清除独立连接串，该租户将回退到共享数据库");
+        }
 
-            await _tenantAppService.UpdateDefaultConnectionStringAsync(input.Id, connectionString);
-            return LayuiResult.Ok("连接串已保存，该租户下次请求即使用独立数据库");
-        });
+        await _tenantAppService.UpdateDefaultConnectionStringAsync(input.Id, connectionString);
+        return LayuiResult.Ok("连接串已保存，该租户下次请求即使用独立数据库");
     }
 
     /// <summary>
@@ -271,43 +245,40 @@ public class TenantsController : AdminAreaController
     [HttpPost]
     [Authorize(TenantManagementPermissions.Tenants.Default)]
     [IgnoreAntiforgeryToken]
-    public Task<IActionResult> Switch(string? name)
+    public async Task<LayuiResult> Switch(string? name)
     {
-        return ExecuteAsync(async () =>
+        var tenantName = name?.Trim();
+
+        if (!string.IsNullOrEmpty(tenantName))
         {
-            var tenantName = name?.Trim();
+            // 服务端校验目标租户存在，避免把无效租户名写进 cookie 造成后续请求 404
+            var tenant = await _tenantStore.FindAsync(tenantName);
 
-            if (!string.IsNullOrEmpty(tenantName))
+            if (tenant == null)
             {
-                // 服务端校验目标租户存在，避免把无效租户名写进 cookie 造成后续请求 404
-                var tenant = await _tenantStore.FindAsync(tenantName);
-
-                if (tenant == null)
-                {
-                    return LayuiResult.Error($"租户 {tenantName} 不存在");
-                }
-
-                Response.Cookies.Append(
-                    _tenantCookieName,
-                    tenant.Name ?? tenantName,
-                    new CookieOptions
-                    {
-                        Path = "/",
-                        HttpOnly = true,
-                        Secure = Request.IsHttps,
-                        SameSite = SameSiteMode.Lax
-                    });
-
-                return LayuiResult.Ok($"已切换到租户 {tenant.Name ?? tenantName}，请重新登录");
+                return LayuiResult.Error($"租户 {tenantName} 不存在");
             }
 
-            // 切回宿主：移除租户 cookie
-            Response.Cookies.Delete(
+            Response.Cookies.Append(
                 _tenantCookieName,
-                new CookieOptions { Path = "/" });
+                tenant.Name ?? tenantName,
+                new CookieOptions
+                {
+                    Path = "/",
+                    HttpOnly = true,
+                    Secure = Request.IsHttps,
+                    SameSite = SameSiteMode.Lax
+                });
 
-            return LayuiResult.Ok("已切回宿主，请重新登录");
-        });
+            return LayuiResult.Ok($"已切换到租户 {tenant.Name ?? tenantName}，请重新登录");
+        }
+
+        // 切回宿主：移除租户 cookie
+        Response.Cookies.Delete(
+            _tenantCookieName,
+            new CookieOptions { Path = "/" });
+
+        return LayuiResult.Ok("已切回宿主，请重新登录");
     }
 
     /// <summary>

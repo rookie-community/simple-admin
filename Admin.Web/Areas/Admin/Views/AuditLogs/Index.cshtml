@@ -133,13 +133,49 @@
     </script>
 
     <script src="~/lib/layui-admin/layui/layui.js"></script>
-    <script src="~/js/admin-ui.js"></script>
     <script>
         layui.use(['table', 'form', 'laydate', 'layer'], function () {
             var $ = layui.$;
             var table = layui.table;
+            var layer = layui.layer;
             var form = layui.form;
             var laydate = layui.laydate;
+
+            function escapeHtml(value) {
+                return String(value === null || value === undefined ? '' : value)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function pad(value) {
+                return value < 10 ? '0' + value : '' + value;
+            }
+
+            function formatDateTime(value) {
+                var date = new Date(value);
+                if (!value || isNaN(date.getTime())) {
+                    return '—';
+                }
+
+                return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
+                    + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds());
+            }
+
+            // 耗时（毫秒）
+            function formatDuration(value) {
+                if (value === null || value === undefined || value === '') {
+                    return '—';
+                }
+
+                if (value < 1000) {
+                    return value + ' ms';
+                }
+
+                return (value / 1000).toFixed(2) + ' s';
+            }
 
             var urls = {
                 list: '@Url.Action("GetList", "AuditLogs", area)',
@@ -156,20 +192,21 @@
                 method: 'get',
                 toolbar: '#auditTableToolbar',
                 defaultToolbar: ['filter'],
-                height: 'full-' + AdminUI.fullHeightGap($('#auditTable')),
+                // layui 的 'full-N' 表示「视口高度 - N」，N 取表格顶部到视口顶部的距离加底部留白 45
+                height: 'full-' + (Math.ceil($('#auditTable').offset().top) + 45),
                 page: true,
                 limit: 10,
                 limits: [10, 20, 50, 100],
                 cellMinWidth: 90,
                 text: { none: '暂无数据' },
                 cols: [[
-                    { field: 'executionTime', title: '执行时间', width: 170, sort: true, templet: function (d) { return AdminUI.formatDateTime(d.executionTime); } },
-                    { field: 'userName', title: '操作人', width: 130, sort: true, templet: function (d) { return AdminUI.escapeHtml(d.userName) || '<span class="layui-word-aux">匿名</span>'; } },
+                    { field: 'executionTime', title: '执行时间', width: 170, sort: true, templet: function (d) { return formatDateTime(d.executionTime); } },
+                    { field: 'userName', title: '操作人', width: 130, sort: true, templet: function (d) { return escapeHtml(d.userName) || '<span class="layui-word-aux">匿名</span>'; } },
                     { field: 'httpMethod', title: '方法', width: 90, align: 'center', templet: '#auditMethodTpl' },
-                    { field: 'url', title: '请求地址', minWidth: 260, sort: true, templet: function (d) { return '<span title="' + AdminUI.escapeHtml(d.url) + '">' + AdminUI.escapeHtml(d.url) + '</span>'; } },
+                    { field: 'url', title: '请求地址', minWidth: 260, sort: true, templet: function (d) { return '<span title="' + escapeHtml(d.url) + '">' + escapeHtml(d.url) + '</span>'; } },
                     { field: 'httpStatusCode', title: '状态码', width: 100, align: 'center', sort: true, templet: '#auditStatusTpl' },
-                    { field: 'executionDuration', title: '耗时', width: 110, align: 'right', sort: true, templet: function (d) { return AdminUI.formatDuration(d.executionDuration); } },
-                    { field: 'clientIpAddress', title: '客户端 IP', width: 140, templet: function (d) { return AdminUI.escapeHtml(d.clientIpAddress) || '<span class="layui-word-aux">—</span>'; } },
+                    { field: 'executionDuration', title: '耗时', width: 110, align: 'right', sort: true, templet: function (d) { return formatDuration(d.executionDuration); } },
+                    { field: 'clientIpAddress', title: '客户端 IP', width: 140, templet: function (d) { return escapeHtml(d.clientIpAddress) || '<span class="layui-word-aux">—</span>'; } },
                     {
                         field: 'exceptions', title: '异常', width: 90, align: 'center', templet: function (d) {
                             return d.exceptions
@@ -191,10 +228,16 @@
                     return;
                 }
 
-                AdminUI.openViewLayer({
-                    url: urls.detail + '?id=' + encodeURIComponent(obj.data.id),
+                layer.open({
+                    type: 2,
                     title: '审计日志详情',
-                    area: ['820px', '640px']
+                    content: urls.detail + '?id=' + encodeURIComponent(obj.data.id),
+                    area: ['820px', '640px'],
+                    shadeClose: true,
+                    btn: ['关闭'],
+                    yes: function (index) {
+                        layer.close(index);
+                    }
                 });
             });
 

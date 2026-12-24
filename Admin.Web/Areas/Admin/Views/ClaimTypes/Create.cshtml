@@ -1,0 +1,141 @@
+@model Admin.Web.Models.ClaimTypeFormDto
+@{
+    ViewData["Title"] = "新增声明类型";
+    Layout = "_AdminFormLayout";
+}
+
+@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置 *@
+<form id="claimTypeForm" class="layui-form" method="post"
+      action="@Url.Action("Create", "ClaimTypes", new { area = "Admin" })">
+
+    <div class="layui-form-item">
+        <label class="layui-form-label"><span class="layui-font-red">*</span>声明名称</label>
+        <div class="layui-input-block">
+            <input type="text" name="Name" value="@Model.Name" class="layui-input" autocomplete="off"
+                   placeholder="如：Department、EmployeeId" lay-verify="required|claimTypeName" lay-verType="tips"
+                   lay-reqtext="请填写声明名称" />
+            <div class="layui-word-aux layui-font-12">创建后名称不可修改</div>
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">值类型</label>
+        <div class="layui-input-block">
+            <select name="ValueType" lay-filter="claimValueType">
+                @{
+                    var valueTypes = new[] { "String", "Int", "Boolean", "DateTime" };
+                    var current = string.IsNullOrWhiteSpace(Model.ValueType) ? "String" : Model.ValueType;
+                }
+                @foreach (var vt in valueTypes)
+                {
+                    if (string.Equals(vt, current, StringComparison.OrdinalIgnoreCase))
+                    {
+                        <option value="@vt" selected="selected">@vt</option>
+                    }
+                    else
+                    {
+                        <option value="@vt">@vt</option>
+                    }
+                }
+            </select>
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">必填</label>
+        <div class="layui-input-block">
+            @if (Model.Required)
+            {
+                <input type="checkbox" name="Required" value="true" lay-skin="switch" lay-text="是|否" checked />
+            }
+            else
+            {
+                <input type="checkbox" name="Required" value="true" lay-skin="switch" lay-text="是|否" />
+            }
+            <input type="hidden" name="Required" value="false" />
+            <div class="layui-word-aux layui-font-12">声明值缺失时是否视为校验失败</div>
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">校验正则</label>
+        <div class="layui-input-block">
+            <input type="text" name="Regex" value="@Model.Regex" class="layui-input" autocomplete="off"
+                   placeholder="可选，用于校验声明值格式" />
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">正则说明</label>
+        <div class="layui-input-block">
+            <input type="text" name="RegexDescription" value="@Model.RegexDescription" class="layui-input" autocomplete="off"
+                   placeholder="正则校验失败时的提示文案" />
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">描述</label>
+        <div class="layui-input-block">
+            <textarea name="Description" class="layui-textarea" placeholder="用途说明（可选）">@Model.Description</textarea>
+        </div>
+    </div>
+
+    @* 隐藏提交按钮：父页面点「保存」时触发，先跑本页校验再抛出 submit 事件 *@
+    <div class="layui-form-item layui-hide">
+        <button type="button" class="layui-btn" lay-submit lay-filter="claimTypeFormSubmit" id="claimTypeFormSubmit">提交</button>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        // 校验与 AJAX 提交都在本页完成，弹层的「保存 / 取消」按钮由父页面（列表页）配置
+        layui.config({
+            base: '/lib/layui-admin/'
+        }).use(['index', 'form', 'layer'], function () {
+            var $ = layui.$;
+            var form = layui.form;
+            var layer = layui.layer;
+            var admin = layui.admin;
+
+            // 规则与服务端输入模型（ClaimTypeSaveInput）保持一致
+            form.verify({
+                claimTypeName: function (value) {
+                    if (value.length > 256) {
+                        return '声明名称长度不能超过 256 个字符';
+                    }
+                    if (!/^[A-Za-z0-9._\-]+$/.test(value)) {
+                        return '声明名称仅允许字母、数字与 . _ - 字符';
+                    }
+                }
+            });
+
+            // 父页面点「保存」时触发表单内隐藏的提交按钮，校验与 AJAX 提交都在本页完成
+            form.on('submit(claimTypeFormSubmit)', function () {
+                var loading = layer.load(2, { shade: 0.1 });
+
+                admin.req({
+                    url: $('#claimTypeForm').attr('action'),
+                    type: 'POST',
+                    data: $('#claimTypeForm').serialize(),
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                            // 标记操作成功，由父页面在弹层关闭时刷新表格
+                            parent.dialogResult = true;
+
+                            var parentLayer = parent.layer;
+                            var index = parentLayer.getFrameIndex(window.name);
+
+                            parentLayer.close(index);
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
+                    }
+                });
+
+                return false;
+            });
+        });
+    </script>
+}

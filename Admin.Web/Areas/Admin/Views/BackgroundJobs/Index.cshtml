@@ -73,13 +73,38 @@
     </script>
 
     <script src="~/lib/layui-admin/layui/layui.js"></script>
-    <script src="~/js/admin-ui.js"></script>
     <script>
-        layui.use(['table', 'form', 'layer'], function () {
+        layui.config({
+            base: '/lib/layui-admin/'
+        }).use(['index', 'table', 'form', 'layer'], function () {
             var $ = layui.$;
             var table = layui.table;
             var form = layui.form;
             var layer = layui.layer;
+            var admin = layui.admin;
+
+            function escapeHtml(value) {
+                return String(value === null || value === undefined ? '' : value)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function pad(value) {
+                return value < 10 ? '0' + value : '' + value;
+            }
+
+            function formatDateTime(value) {
+                var date = new Date(value);
+                if (!value || isNaN(date.getTime())) {
+                    return '—';
+                }
+
+                return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
+                    + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds());
+            }
 
             var urls = {
                 list: '@Url.Action("GetList", "BackgroundJobs", area)',
@@ -94,18 +119,19 @@
                 method: 'get',
                 toolbar: '#jobToolbar',
                 defaultToolbar: ['filter'],
-                height: 'full-' + AdminUI.fullHeightGap($('#jobTable')),
+                // layui 的 'full-N' 表示「视口高度 - N」，N 取表格顶部到视口顶部的距离加底部留白 45
+                height: 'full-' + (Math.ceil($('#jobTable').offset().top) + 45),
                 page: true,
                 limit: 10,
                 limits: [10, 20, 50, 100],
                 cellMinWidth: 90,
                 text: { none: '队列为空，暂无待处理的作业' },
                 cols: [[
-                    { field: 'jobName', title: '作业名', minWidth: 220, templet: function (d) { return AdminUI.escapeHtml(d.jobName) || '—'; } },
+                    { field: 'jobName', title: '作业名', minWidth: 220, templet: function (d) { return escapeHtml(d.jobName) || '—'; } },
                     {
                         field: 'jobArgs', title: '作业参数', minWidth: 260, templet: function (d) {
                             // 参数是序列化后的 JSON 串，可能非常长：截断 100 字符展示，悬浮 title 看全文
-                            var full = AdminUI.escapeHtml(d.jobArgs);
+                            var full = escapeHtml(d.jobArgs);
                             if (!full) {
                                 return '<span class="layui-word-aux">—</span>';
                             }
@@ -123,9 +149,9 @@
                                 : '<span class="layui-badge layui-bg-green">待执行</span>';
                         }
                     },
-                    { field: 'nextTryTime', title: '下次执行', width: 170, templet: function (d) { return AdminUI.formatDateTime(d.nextTryTime); } },
-                    { field: 'lastTryTime', title: '上次执行', width: 170, templet: function (d) { return d.lastTryTime ? AdminUI.formatDateTime(d.lastTryTime) : '<span class="layui-word-aux">—</span>'; } },
-                    { field: 'creationTime', title: '入队时间', width: 170, templet: function (d) { return AdminUI.formatDateTime(d.creationTime); } },
+                    { field: 'nextTryTime', title: '下次执行', width: 170, templet: function (d) { return formatDateTime(d.nextTryTime); } },
+                    { field: 'lastTryTime', title: '上次执行', width: 170, templet: function (d) { return d.lastTryTime ? formatDateTime(d.lastTryTime) : '<span class="layui-word-aux">—</span>'; } },
+                    { field: 'creationTime', title: '入队时间', width: 170, templet: function (d) { return formatDateTime(d.creationTime); } },
                     { title: '操作', width: 150, align: 'center', fixed: 'right', toolbar: '#jobRowToolbar' }
                 ]]
             });
@@ -137,13 +163,40 @@
 
             table.on('tool(jobTable)', function (obj) {
                 if (obj.event === 'retry') {
-                    AdminUI.post(urls.retry, { id: obj.data.id }, function () {
-                        tableIns.reload();
+                    var loading = layer.load(2, { shade: 0.1 });
+
+                    admin.req({
+                        url: urls.retry,
+                        type: 'POST',
+                        data: { id: obj.data.id },
+                        traditional: true,
+                        done: function (res) {
+                            layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                                tableIns.reload();
+                            });
+                        },
+                        complete: function () {
+                            layer.close(loading);
+                        }
                     });
                 } else if (obj.event === 'delete') {
-                    AdminUI.confirm('确定从队列删除该作业？删除后 worker 不再拾取，且无法恢复。', function () {
-                        AdminUI.post(urls.remove, { id: obj.data.id }, function () {
-                            tableIns.reload();
+                    layer.confirm('确定从队列删除该作业？删除后 worker 不再拾取，且无法恢复。', { icon: 3, title: '提示' }, function (index) {
+                        layer.close(index);
+                        var loading = layer.load(2, { shade: 0.1 });
+
+                        admin.req({
+                            url: urls.remove,
+                            type: 'POST',
+                            data: { id: obj.data.id },
+                            traditional: true,
+                            done: function (res) {
+                                layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                                    tableIns.reload();
+                                });
+                            },
+                            complete: function () {
+                                layer.close(loading);
+                            }
                         });
                     });
                 }

@@ -1,5 +1,4 @@
 using Admin.Localization;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Volo.Abp.FeatureManagement;
 using Volo.Abp.Identity;

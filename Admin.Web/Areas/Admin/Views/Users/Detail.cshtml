@@ -111,12 +111,34 @@
 </div>
 
 @section Scripts {
-    <script src="~/js/admin-ui.js"></script>
     <script>
         layui.use(['table', 'element'], function () {
             var table = layui.table;
             var element = layui.element;
             var rendered = false;
+
+            function escapeHtml(value) {
+                return String(value === null || value === undefined ? '' : value)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function pad(value) {
+                return value < 10 ? '0' + value : '' + value;
+            }
+
+            function formatDateTime(value) {
+                var date = new Date(value);
+                if (!value || isNaN(date.getTime())) {
+                    return '—';
+                }
+
+                return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
+                    + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds());
+            }
 
             // 安全日志表按需渲染：首次切到该 Tab 时再加载
             element.on('tab(userDetailTab)', function (data) {
@@ -137,11 +159,11 @@
                     cellMinWidth: 80,
                     text: { none: '该用户暂无安全日志' },
                     cols: [[
-                        { field: 'creationTime', title: '时间', width: 165, templet: function (d) { return AdminUI.formatDateTime(d.creationTime); } },
-                        { field: 'identity', title: '标识', width: 100, templet: function (d) { return AdminUI.escapeHtml(d.identity) || '—'; } },
-                        { field: 'action', title: '动作', width: 120, templet: function (d) { return AdminUI.escapeHtml(d.action) || '—'; } },
-                        { field: 'clientIpAddress', title: 'IP 地址', width: 130, templet: function (d) { return AdminUI.escapeHtml(d.clientIpAddress) || '—'; } },
-                        { field: 'correlationId', title: '关联 Id', minWidth: 160, templet: function (d) { return AdminUI.escapeHtml(d.correlationId) || '—'; } }
+                        { field: 'creationTime', title: '时间', width: 165, templet: function (d) { return formatDateTime(d.creationTime); } },
+                        { field: 'identity', title: '标识', width: 100, templet: function (d) { return escapeHtml(d.identity) || '—'; } },
+                        { field: 'action', title: '动作', width: 120, templet: function (d) { return escapeHtml(d.action) || '—'; } },
+                        { field: 'clientIpAddress', title: 'IP 地址', width: 130, templet: function (d) { return escapeHtml(d.clientIpAddress) || '—'; } },
+                        { field: 'correlationId', title: '关联 Id', minWidth: 160, templet: function (d) { return escapeHtml(d.correlationId) || '—'; } }
                     ]]
                 });
             });

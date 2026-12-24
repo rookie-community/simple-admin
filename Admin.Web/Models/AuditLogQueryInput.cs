@@ -1,5 +1,3 @@
-using System;
-
 namespace Admin.Web.Models;
 
 /// <summary>

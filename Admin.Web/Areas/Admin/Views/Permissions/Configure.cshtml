@@ -84,9 +84,14 @@
 
 @section Scripts {
     <script>
-        layui.use(['form'], function () {
+        // 校验与 AJAX 提交都在本页完成，弹层的「保存 / 取消」按钮由父页面（列表页）配置
+        layui.config({
+            base: '/lib/layui-admin/'
+        }).use(['index', 'form', 'layer'], function () {
             var $ = layui.$;
             var form = layui.form;
+            var layer = layui.layer;
+            var admin = layui.admin;
 
             form.render('checkbox');
 
@@ -106,6 +111,34 @@
                     checkbox.checked = checked;
                     $(this).find('.layui-form-checkbox')[checked ? 'addClass' : 'removeClass']('layui-form-checked');
                 });
+            });
+
+            // 父页面点「保存」时触发表单内隐藏的提交按钮，校验与 AJAX 提交都在本页完成
+            form.on('submit(permissionFormSubmit)', function () {
+                var loading = layer.load(2, { shade: 0.1 });
+
+                admin.req({
+                    url: $('#permissionForm').attr('action'),
+                    type: 'POST',
+                    data: $('#permissionForm').serialize(),
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                            // 标记操作成功，由父页面在弹层关闭时刷新表格
+                            parent.dialogResult = true;
+
+                            var parentLayer = parent.layer;
+                            var index = parentLayer.getFrameIndex(window.name);
+
+                            parentLayer.close(index);
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
+                    }
+                });
+
+                return false;
             });
         });
     </script>

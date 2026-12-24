@@ -147,10 +147,13 @@
     </div>
 
     <script src="~/lib/layui-admin/layui/layui.js"></script>
-    <script src="~/js/admin-ui.js"></script>
     <script>
-        layui.use(['form'], function () {
+        layui.config({
+            base: '/lib/layui-admin/'
+        }).use(['index', 'form', 'layer'], function () {
             var form = layui.form;
+            var layer = layui.layer;
+            var admin = layui.admin;
 
             form.verify({
                 email: function (value) {
@@ -167,41 +170,85 @@
             });
 
             form.on('submit(profileSave)', function (data) {
-                AdminUI.post('@Url.Action("UpdateProfile", "MyProfile", new { area = "Admin" })', data.field, function () {
-                    // 成功后整页刷新：拿回新的并发令牌
-                    location.reload();
+                var loading = layer.load(2, { shade: 0.1 });
+
+                admin.req({
+                    url: '@Url.Action("UpdateProfile", "MyProfile", new { area = "Admin" })',
+                    type: 'POST',
+                    data: data.field,
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                            // 成功后整页刷新：拿回新的并发令牌
+                            location.reload();
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
+                    }
                 });
                 return false;
             });
 
             form.on('submit(passwordSave)', function (data) {
-                AdminUI.post('@Url.Action("ChangePassword", "MyProfile", new { area = "Admin" })', data.field, function () {
-                    layui.$('input[type="password"]').val('');
+                var loading = layer.load(2, { shade: 0.1 });
+
+                admin.req({
+                    url: '@Url.Action("ChangePassword", "MyProfile", new { area = "Admin" })',
+                    type: 'POST',
+                    data: data.field,
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                            layui.$('input[type="password"]').val('');
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
+                    }
                 });
                 return false;
             });
 
             layui.$('#btnTwoFactor').on('click', function () {
-                AdminUI.openViewLayer({
-                    url: '@Url.Action("TwoFactor", "MyProfile", new { area = "Admin" })',
+                layer.open({
+                    type: 2,
                     title: '两步验证',
-                    area: ['760px', '560px']
+                    content: '@Url.Action("TwoFactor", "MyProfile", new { area = "Admin" })',
+                    area: ['760px', '560px'],
+                    shadeClose: true,
+                    btn: ['关闭'],
+                    yes: function (index) {
+                        layer.close(index);
+                    }
                 });
             });
 
             layui.$('#btnLinkedAccounts').on('click', function () {
-                AdminUI.openViewLayer({
-                    url: '@Url.Action("LinkedAccounts", "MyProfile", new { area = "Admin" })',
+                layer.open({
+                    type: 2,
                     title: '账户关联',
-                    area: ['760px', '520px']
+                    content: '@Url.Action("LinkedAccounts", "MyProfile", new { area = "Admin" })',
+                    area: ['760px', '520px'],
+                    shadeClose: true,
+                    btn: ['关闭'],
+                    yes: function (index) {
+                        layer.close(index);
+                    }
                 });
             });
 
             layui.$('#btnDelegations').on('click', function () {
-                AdminUI.openViewLayer({
-                    url: '@Url.Action("Delegations", "MyProfile", new { area = "Admin" })',
+                layer.open({
+                    type: 2,
                     title: '用户委托',
-                    area: ['960px', '620px']
+                    content: '@Url.Action("Delegations", "MyProfile", new { area = "Admin" })',
+                    area: ['960px', '620px'],
+                    shadeClose: true,
+                    btn: ['关闭'],
+                    yes: function (index) {
+                        layer.close(index);
+                    }
                 });
             });
         });

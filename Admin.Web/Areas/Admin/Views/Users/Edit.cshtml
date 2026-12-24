@@ -1,19 +1,14 @@
 @model Admin.Web.Models.UserFormDto
 @{
-    var isEdit = Model.IsEdit;
-
-    ViewData["Title"] = isEdit ? "编辑用户" : "新增用户";
+    ViewData["Title"] = "编辑用户";
     Layout = "_AdminFormLayout";
 }
 
-@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置，本页只保留一个隐藏的提交按钮 *@
+@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置 *@
 <form id="userForm" class="layui-form" method="post"
-      action="@(isEdit ? Url.Action("Update", "Users", new { area = "Admin" }) : Url.Action("Create", "Users", new { area = "Admin" }))">
+      action="@Url.Action("Update", "Users", new { area = "Admin" })">
 
-    @if (isEdit)
-    {
-        <input type="hidden" name="Id" value="@Model.Id" />
-    }
+    <input type="hidden" name="Id" value="@Model.Id" />
 
     <div class="layui-form-item">
         <label class="layui-form-label"><span class="layui-font-red">*</span>用户名</label>
@@ -23,19 +18,7 @@
         </div>
     </div>
 
-    @* 密码只在新增时设置，编辑请走列表里的「重置密码」 *@
-    @if (!isEdit)
-    {
-        <div class="layui-form-item">
-            <label class="layui-form-label"><span class="layui-font-red">*</span>初始密码</label>
-            <div class="layui-input-block">
-                <input type="password" name="Password" class="layui-input" autocomplete="new-password"
-                       placeholder="6 - 32 位" lay-verify="required|password" lay-verType="tips"
-                       lay-reqtext="请填写初始密码" lay-affix="eye" />
-            </div>
-        </div>
-    }
-
+    @* 密码通过列表里的「重置密码」单独修改，编辑页不展示 *@
     <div class="layui-form-item">
         <label class="layui-form-label">姓名</label>
         <div class="layui-input-inline">
@@ -126,19 +109,50 @@
 
 @section Scripts {
     <script>
-        // 规则与服务端输入模型（UserSaveInput）保持一致
-        layui.use(['form'], function () {
-            layui.form.verify({
+        // 校验与 AJAX 提交都在本页完成，弹层的「保存 / 取消」按钮由父页面（列表页）配置
+        layui.config({
+            base: '/lib/layui-admin/'
+        }).use(['index', 'form', 'layer'], function () {
+            var $ = layui.$;
+            var form = layui.form;
+            var layer = layui.layer;
+            var admin = layui.admin;
+
+            // 规则与服务端输入模型（UserSaveInput）保持一致
+            form.verify({
                 userName: function (value) {
                     if (value.length > 256) {
                         return '用户名长度不能超过 256 个字符';
                     }
-                },
-                password: function (value) {
-                    if (value.length < 6 || value.length > 32) {
-                        return '密码长度需为 6 到 32 个字符';
-                    }
                 }
+            });
+
+            // 父页面点「保存」时触发表单内隐藏的提交按钮，校验与 AJAX 提交都在本页完成
+            form.on('submit(userFormSubmit)', function () {
+                var loading = layer.load(2, { shade: 0.1 });
+
+                admin.req({
+                    url: $('#userForm').attr('action'),
+                    type: 'POST',
+                    data: $('#userForm').serialize(),
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                            // 标记操作成功，由父页面在弹层关闭时刷新表格
+                            parent.dialogResult = true;
+
+                            var parentLayer = parent.layer;
+                            var index = parentLayer.getFrameIndex(window.name);
+
+                            parentLayer.close(index);
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
+                    }
+                });
+
+                return false;
             });
         });
     </script>

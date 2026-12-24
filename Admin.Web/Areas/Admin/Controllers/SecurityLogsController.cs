@@ -1,9 +1,7 @@
 using Admin.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
-using Volo.Abp;
-using Volo.Abp.Authorization;
+using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.Identity;
 
 namespace Admin.Web.Areas.Admin.Controllers;
@@ -16,14 +14,11 @@ namespace Admin.Web.Areas.Admin.Controllers;
 /// </summary>
 [Area("Admin")]
 [Authorize(IdentityPermissions.Users.Default)]
-public class SecurityLogsController : AdminAreaController
+public class SecurityLogsController : AbpController
 {
     private readonly IIdentitySecurityLogRepository _securityLogRepository;
 
-    public SecurityLogsController(
-        IIdentitySecurityLogRepository securityLogRepository,
-        ILoggerFactory loggerFactory)
-        : base(loggerFactory)
+    public SecurityLogsController(IIdentitySecurityLogRepository securityLogRepository)
     {
         _securityLogRepository = securityLogRepository;
     }
@@ -40,74 +35,68 @@ public class SecurityLogsController : AdminAreaController
     /// 绑进筛选条件，导致恒为空结果。
     /// </summary>
     [HttpGet]
-    public Task<IActionResult> GetList([FromQuery] SecurityLogQueryInput input)
+    public async Task<LayuiResult> GetList([FromQuery] SecurityLogQueryInput input)
     {
-        return ExecuteAsync(async () =>
+        var startTime = ParseTime(input.StartTime);
+        var endTime = ParseTime(input.EndTime);
+        var userName = Normalize(input.UserName);
+        var identity = Normalize(input.Identity);
+        var action = Normalize(input.Action);
+
+        var skipCount = (Math.Max(input.Page, 1) - 1) * input.Limit;
+
+        var items = await _securityLogRepository.GetListAsync(
+            sorting: "CreationTime DESC",
+            maxResultCount: input.Limit,
+            skipCount: skipCount,
+            startTime: startTime,
+            endTime: endTime,
+            userName: userName,
+            identity: identity,
+            action: action,
+            includeDetails: false);
+
+        var totalCount = await _securityLogRepository.GetCountAsync(
+            startTime: startTime,
+            endTime: endTime,
+            userName: userName,
+            identity: identity,
+            action: action);
+
+        var rows = items.Select(x => new SecurityLogListDto
         {
-            var startTime = ParseTime(input.StartTime);
-            var endTime = ParseTime(input.EndTime);
-            var userName = Normalize(input.UserName);
-            var identity = Normalize(input.Identity);
-            var action = Normalize(input.Action);
+            Id = x.Id,
+            CreationTime = x.CreationTime,
+            Identity = x.Identity,
+            Action = x.Action,
+            UserName = x.UserName,
+            ClientId = x.ClientId,
+            ClientIpAddress = x.ClientIpAddress,
+            TenantName = x.TenantName,
+            CorrelationId = x.CorrelationId
+        }).ToList();
 
-            var skipCount = (Math.Max(input.Page, 1) - 1) * input.Limit;
-
-            var items = await _securityLogRepository.GetListAsync(
-                sorting: "CreationTime DESC",
-                maxResultCount: input.Limit,
-                skipCount: skipCount,
-                startTime: startTime,
-                endTime: endTime,
-                userName: userName,
-                identity: identity,
-                action: action,
-                includeDetails: false);
-
-            var totalCount = await _securityLogRepository.GetCountAsync(
-                startTime: startTime,
-                endTime: endTime,
-                userName: userName,
-                identity: identity,
-                action: action);
-
-            var rows = items.Select(x => new SecurityLogListDto
-            {
-                Id = x.Id,
-                CreationTime = x.CreationTime,
-                Identity = x.Identity,
-                Action = x.Action,
-                UserName = x.UserName,
-                ClientId = x.ClientId,
-                ClientIpAddress = x.ClientIpAddress,
-                TenantName = x.TenantName,
-                CorrelationId = x.CorrelationId
-            }).ToList();
-
-            return LayuiResult.OkTable(totalCount, rows);
-        });
+        return LayuiResult.OkTable(totalCount, rows);
     }
 
     /// <summary>安全日志详情（只读弹层）。</summary>
     [HttpGet]
-    public Task<IActionResult> Detail(Guid id)
+    public async Task<IActionResult> Detail(Guid id)
     {
-        return ExecuteViewAsync(async () =>
-        {
-            var log = await _securityLogRepository.GetAsync(id);
+        var log = await _securityLogRepository.GetAsync(id);
 
-            return View(new SecurityLogDetailDto
-            {
-                Id = log.Id,
-                CreationTime = log.CreationTime,
-                Identity = log.Identity,
-                Action = log.Action,
-                UserName = log.UserName,
-                UserId = log.UserId,
-                TenantName = log.TenantName,
-                ClientId = log.ClientId,
-                ClientIpAddress = log.ClientIpAddress,
-                CorrelationId = log.CorrelationId
-            });
+        return View(new SecurityLogDetailDto
+        {
+            Id = log.Id,
+            CreationTime = log.CreationTime,
+            Identity = log.Identity,
+            Action = log.Action,
+            UserName = log.UserName,
+            UserId = log.UserId,
+            TenantName = log.TenantName,
+            ClientId = log.ClientId,
+            ClientIpAddress = log.ClientIpAddress,
+            CorrelationId = log.CorrelationId
         });
     }
 

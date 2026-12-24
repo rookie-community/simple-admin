@@ -231,12 +231,14 @@
     </div>
 
     <script src="~/lib/layui-admin/layui/layui.js"></script>
-    <script src="~/js/admin-ui.js"></script>
     <script>
-        layui.use(['form', 'layer'], function () {
+        layui.config({
+            base: '/lib/layui-admin/'
+        }).use(['index', 'form', 'layer'], function () {
             var $ = layui.$;
             var form = layui.form;
             var layer = layui.layer;
+            var admin = layui.admin;
 
             var urls = {
                 saveEmail: '@Url.Action("SaveEmailSettings", "Settings", area)',
@@ -247,24 +249,63 @@
             // 邮件 Tab 保存：成功后刷新页面，让「密码已设置」等状态回显最新值
             form.on('submit(emailSettingsSubmit)', function () {
                 var formEl = $('#emailSettingsForm');
-                AdminUI.post(urls.saveEmail, formEl.serialize(), function () {
-                    window.location.reload();
+                var loading = layer.load(2, { shade: 0.1 });
+
+                admin.req({
+                    url: urls.saveEmail,
+                    type: 'POST',
+                    data: formEl.serialize(),
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                            window.location.reload();
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
+                    }
                 });
                 return false;
             });
 
             // 本地化 Tab 保存
             form.on('submit(generalSettingsSubmit)', function (data) {
-                AdminUI.post(urls.saveGeneral, data.field, function () {
-                    window.location.reload();
+                var loading = layer.load(2, { shade: 0.1 });
+
+                admin.req({
+                    url: urls.saveGeneral,
+                    type: 'POST',
+                    data: data.field,
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                            window.location.reload();
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
+                    }
                 });
                 return false;
             });
 
             // 通用 Tab（时区）保存
             form.on('submit(timezoneSettingsSubmit)', function (data) {
-                AdminUI.post(urls.saveGeneral, data.field, function () {
-                    window.location.reload();
+                var loading = layer.load(2, { shade: 0.1 });
+
+                admin.req({
+                    url: urls.saveGeneral,
+                    type: 'POST',
+                    data: data.field,
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                            window.location.reload();
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
+                    }
                 });
                 return false;
             });
@@ -281,10 +322,24 @@
                     return;
                 }
 
-                AdminUI.post(urls.sendTestEmail, {
-                    TargetEmailAddress: target,
-                    Subject: subject,
-                    Body: body
+                var loading = layer.load(2, { shade: 0.1 });
+
+                admin.req({
+                    url: urls.sendTestEmail,
+                    type: 'POST',
+                    data: {
+                        TargetEmailAddress: target,
+                        Subject: subject,
+                        Body: body
+                    },
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
+                    }
                 });
             });
         });

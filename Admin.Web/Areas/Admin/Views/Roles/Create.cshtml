@@ -1,37 +1,19 @@
 @model Admin.Web.Models.RoleFormDto
 @{
-    var isEdit = Model.IsEdit;
-
-    ViewData["Title"] = isEdit ? "编辑角色" : "新增角色";
+    ViewData["Title"] = "新增角色";
     Layout = "_AdminFormLayout";
 }
 
-@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置，本页只保留一个隐藏的提交按钮 *@
+@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置 *@
 <form id="roleForm" class="layui-form" method="post"
-      action="@(isEdit ? Url.Action("Update", "Roles", new { area = "Admin" }) : Url.Action("Create", "Roles", new { area = "Admin" }))">
-
-    @if (isEdit)
-    {
-        <input type="hidden" name="Id" value="@Model.Id" />
-        <input type="hidden" name="ConcurrencyStamp" value="@Model.ConcurrencyStamp" />
-    }
+      action="@Url.Action("Create", "Roles", new { area = "Admin" })">
 
     <div class="layui-form-item">
         <label class="layui-form-label"><span class="layui-font-red">*</span>角色名称</label>
         <div class="layui-input-block">
-            @if (Model.IsStatic)
-            {
-                @* 内置角色由系统维护，改名会影响代码里的角色名约定 *@
-                <input type="text" value="@Model.Name" class="layui-input layui-disabled" readonly />
-                <input type="hidden" name="Name" value="@Model.Name" />
-                <div class="layui-word-aux layui-font-12">内置角色不支持改名</div>
-            }
-            else
-            {
-                <input type="text" name="Name" value="@Model.Name" class="layui-input" autocomplete="off"
-                       placeholder="如：Editor、Auditor" lay-verify="required|roleName" lay-verType="tips"
-                       lay-reqtext="请填写角色名称" />
-            }
+            <input type="text" name="Name" value="@Model.Name" class="layui-input" autocomplete="off"
+                   placeholder="如：Editor、Auditor" lay-verify="required|roleName" lay-verType="tips"
+                   lay-reqtext="请填写角色名称" />
         </div>
     </div>
 
@@ -75,14 +57,50 @@
 
 @section Scripts {
     <script>
-        // 规则与服务端输入模型（RoleSaveInput）保持一致
-        layui.use(['form'], function () {
-            layui.form.verify({
+        // 校验与 AJAX 提交都在本页完成，弹层的「保存 / 取消」按钮由父页面（列表页）配置
+        layui.config({
+            base: '/lib/layui-admin/'
+        }).use(['index', 'form', 'layer'], function () {
+            var $ = layui.$;
+            var form = layui.form;
+            var layer = layui.layer;
+            var admin = layui.admin;
+
+            // 规则与服务端输入模型（RoleSaveInput）保持一致
+            form.verify({
                 roleName: function (value) {
                     if (value.length > 256) {
                         return '角色名称长度不能超过 256 个字符';
                     }
                 }
+            });
+
+            // 父页面点「保存」时触发表单内隐藏的提交按钮，校验与 AJAX 提交都在本页完成
+            form.on('submit(roleFormSubmit)', function () {
+                var loading = layer.load(2, { shade: 0.1 });
+
+                admin.req({
+                    url: $('#roleForm').attr('action'),
+                    type: 'POST',
+                    data: $('#roleForm').serialize(),
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                            // 标记操作成功，由父页面在弹层关闭时刷新表格
+                            parent.dialogResult = true;
+
+                            var parentLayer = parent.layer;
+                            var index = parentLayer.getFrameIndex(window.name);
+
+                            parentLayer.close(index);
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
+                    }
+                });
+
+                return false;
             });
         });
     </script>

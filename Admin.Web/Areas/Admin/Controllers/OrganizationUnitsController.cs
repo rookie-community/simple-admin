@@ -1,8 +1,8 @@
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
 using Admin.OrganizationUnits;
 using Admin.Web.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.Identity;
 
 namespace Admin.Web.Areas.Admin.Controllers;
@@ -14,14 +14,11 @@ namespace Admin.Web.Areas.Admin.Controllers;
 /// </summary>
 [Area("Admin")]
 [Authorize]
-public class OrganizationUnitsController : AdminAreaController
+public class OrganizationUnitsController : AbpController
 {
     private readonly IOrganizationUnitAppService _organizationUnitAppService;
 
-    public OrganizationUnitsController(
-        IOrganizationUnitAppService organizationUnitAppService,
-        ILoggerFactory loggerFactory)
-        : base(loggerFactory)
+    public OrganizationUnitsController(IOrganizationUnitAppService organizationUnitAppService)
     {
         _organizationUnitAppService = organizationUnitAppService;
     }
@@ -33,220 +30,187 @@ public class OrganizationUnitsController : AdminAreaController
 
     /// <summary>机构树数据（供左侧 layui tree 渲染）。</summary>
     [HttpGet]
-    public Task<IActionResult> GetTree(string? filter = null)
+    public async Task<LayuiResult> GetTree(string? filter = null)
     {
-        return ExecuteAsync(async () =>
+        var result = await _organizationUnitAppService.GetListAsync(new GetOrganizationUnitsInput
         {
-            var result = await _organizationUnitAppService.GetListAsync(new GetOrganizationUnitsInput
-            {
-                Filter = filter,
-                Sorting = nameof(OrganizationUnit.Code)
-            });
-
-            return LayuiResult.OkData(ToTreeNodes(result.Items, 0));
+            Filter = filter,
+            Sorting = nameof(OrganizationUnit.Code)
         });
+
+        return LayuiResult.OkData(ToTreeNodes(result.Items, 0));
     }
 
     /// <summary>所选机构的成员（用户）列表。</summary>
     [HttpGet]
-    public Task<IActionResult> GetMembers(OrganizationUnitMemberQueryInput input)
+    public async Task<LayuiResult> GetMembers(OrganizationUnitMemberQueryInput input)
     {
-        return ExecuteAsync(async () =>
-        {
-            var result = await _organizationUnitAppService.GetUsersAsync(ToMemberInput(input));
+        var result = await _organizationUnitAppService.GetUsersAsync(ToMemberInput(input));
 
-            return LayuiResult.OkTable(result.TotalCount, result.Items);
-        });
+        return LayuiResult.OkTable(result.TotalCount, result.Items);
     }
 
     /// <summary>所选机构的角色列表。</summary>
     [HttpGet]
-    public Task<IActionResult> GetRoles(OrganizationUnitMemberQueryInput input)
+    public async Task<LayuiResult> GetRoles(OrganizationUnitMemberQueryInput input)
     {
-        return ExecuteAsync(async () =>
-        {
-            var result = await _organizationUnitAppService.GetRolesAsync(ToMemberInput(input));
+        var result = await _organizationUnitAppService.GetRolesAsync(ToMemberInput(input));
 
-            return LayuiResult.OkTable(result.TotalCount, result.Items);
-        });
+        return LayuiResult.OkTable(result.TotalCount, result.Items);
     }
 
     /// <summary>新增机构表单页；parentId 为左侧树上当前选中的节点（可作为默认上级）。</summary>
     [HttpGet]
-    public Task<IActionResult> Create(Guid? parentId = null)
+    public async Task<IActionResult> Create(Guid? parentId = null)
     {
-        return ExecuteViewAsync(async () =>
+        var model = new OrganizationUnitFormDto
         {
-            var model = new OrganizationUnitFormDto
-            {
-                ParentId = parentId,
-                DefaultParentId = parentId,
-                Options = await GetParentOptionsAsync()
-            };
+            ParentId = parentId,
+            DefaultParentId = parentId,
+            Options = await GetParentOptionsAsync()
+        };
 
-            return View("Form", model);
-        });
+        return View(model);
     }
 
     /// <summary>编辑机构表单页。</summary>
     [HttpGet]
-    public Task<IActionResult> Edit(Guid id)
+    public async Task<IActionResult> Edit(Guid id)
     {
-        return ExecuteViewAsync(async () =>
+        var organizationUnit = await _organizationUnitAppService.GetAsync(id);
+
+        var model = new OrganizationUnitFormDto
         {
-            var organizationUnit = await _organizationUnitAppService.GetAsync(id);
+            Id = organizationUnit.Id,
+            DisplayName = organizationUnit.DisplayName,
+            ParentId = organizationUnit.ParentId,
+            DefaultParentId = organizationUnit.ParentId,
+            // 与新增弹框用同一份完整机构树，差别只是这里的 ParentId 用于默认选中
+            Options = await GetParentOptionsAsync()
+        };
 
-            var model = new OrganizationUnitFormDto
-            {
-                Id = organizationUnit.Id,
-                DisplayName = organizationUnit.DisplayName,
-                ParentId = organizationUnit.ParentId,
-                DefaultParentId = organizationUnit.ParentId,
-                // 与新增弹框用同一份完整机构树，差别只是这里的 ParentId 用于默认选中
-                Options = await GetParentOptionsAsync()
-            };
-
-            return View("Form", model);
-        });
+        return View(model);
     }
 
     /// <summary>添加成员 / 角色的选择页。</summary>
     [HttpGet]
-    public Task<IActionResult> Picker(Guid id, string mode = OrganizationUnitPickerMode.Users, string? filter = null)
+    public async Task<IActionResult> Picker(Guid id, string mode = OrganizationUnitPickerMode.Users, string? filter = null)
     {
-        return ExecuteViewAsync(async () =>
+        var organizationUnit = await _organizationUnitAppService.GetAsync(id);
+        var isRoleMode = string.Equals(mode, OrganizationUnitPickerMode.Roles, StringComparison.OrdinalIgnoreCase);
+
+        var model = new OrganizationUnitPickerFormDto
         {
-            var organizationUnit = await _organizationUnitAppService.GetAsync(id);
-            var isRoleMode = string.Equals(mode, OrganizationUnitPickerMode.Roles, StringComparison.OrdinalIgnoreCase);
+            OrganizationUnitId = organizationUnit.Id,
+            DisplayName = organizationUnit.DisplayName,
+            Mode = isRoleMode ? OrganizationUnitPickerMode.Roles : OrganizationUnitPickerMode.Users,
+            Items = isRoleMode
+                ? await GetRoleCandidatesAsync(id, filter)
+                : await GetUserCandidatesAsync(id, filter)
+        };
 
-            var model = new OrganizationUnitPickerFormDto
-            {
-                OrganizationUnitId = organizationUnit.Id,
-                DisplayName = organizationUnit.DisplayName,
-                Mode = isRoleMode ? OrganizationUnitPickerMode.Roles : OrganizationUnitPickerMode.Users,
-                Items = isRoleMode
-                    ? await GetRoleCandidatesAsync(id, filter)
-                    : await GetUserCandidatesAsync(id, filter)
-            };
-
-            return View(model);
-        });
+        return View(model);
     }
 
     /// <summary>新增机构。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public Task<IActionResult> Create(OrganizationUnitSaveInput input)
+    public async Task<LayuiResult> Create(OrganizationUnitSaveInput input)
     {
-        return ExecuteAsync(async () =>
+        var created = await _organizationUnitAppService.CreateAsync(new CreateOrganizationUnitInput
         {
-            var created = await _organizationUnitAppService.CreateAsync(new CreateOrganizationUnitInput
-            {
-                DisplayName = input.DisplayName,
-                ParentId = input.ParentId
-            });
-
-            return LayuiResult.OkData(new { id = created.Id }, "机构创建成功");
+            DisplayName = input.DisplayName,
+            ParentId = input.ParentId
         });
+
+        return LayuiResult.OkData(new { id = created.Id }, "机构创建成功");
     }
 
     /// <summary>编辑机构（改名 / 调整上级）。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public Task<IActionResult> Update(OrganizationUnitSaveInput input)
+    public async Task<LayuiResult> Update(OrganizationUnitSaveInput input)
     {
-        return ExecuteAsync(async () =>
+        if (!input.Id.HasValue)
         {
-            if (!input.Id.HasValue)
-            {
-                return LayuiResult.Error("缺少机构 Id");
-            }
+            return LayuiResult.Error("缺少机构 Id");
+        }
 
-            await _organizationUnitAppService.UpdateAsync(new UpdateOrganizationUnitInput
-            {
-                Id = input.Id.Value,
-                DisplayName = input.DisplayName,
-                ParentId = input.ParentId
-            });
-
-            return LayuiResult.Ok("机构已更新");
+        await _organizationUnitAppService.UpdateAsync(new UpdateOrganizationUnitInput
+        {
+            Id = input.Id.Value,
+            DisplayName = input.DisplayName,
+            ParentId = input.ParentId
         });
+
+        return LayuiResult.Ok("机构已更新");
     }
 
     /// <summary>删除机构（其下子机构会一并删除）。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public Task<IActionResult> Delete(Guid id)
+    public async Task<LayuiResult> Delete(Guid id)
     {
-        return ExecuteAsync(async () =>
+        if (id == Guid.Empty)
         {
-            if (id == Guid.Empty)
-            {
-                return LayuiResult.Error("请先选择要删除的机构");
-            }
+            return LayuiResult.Error("请先选择要删除的机构");
+        }
 
-            await _organizationUnitAppService.DeleteAsync(id);
+        await _organizationUnitAppService.DeleteAsync(id);
 
-            return LayuiResult.Ok("机构已删除");
-        });
+        return LayuiResult.Ok("机构已删除");
     }
 
     /// <summary>批量把选中的成员 / 角色加入机构。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public Task<IActionResult> AddMembers(OrganizationUnitMemberActionInput input)
+    public async Task<LayuiResult> AddMembers(OrganizationUnitMemberActionInput input)
     {
-        return ExecuteAsync(async () =>
+        if (input.Ids is null || input.Ids.Length == 0)
         {
-            if (input.Ids is null || input.Ids.Length == 0)
-            {
-                return LayuiResult.Error("请先勾选要添加的项");
-            }
+            return LayuiResult.Error("请先勾选要添加的项");
+        }
 
-            var payload = new UpdateOrganizationUnitMembersInput
-            {
-                OrganizationUnitId = input.OrganizationUnitId,
-                Ids = input.Ids
-            };
+        var payload = new UpdateOrganizationUnitMembersInput
+        {
+            OrganizationUnitId = input.OrganizationUnitId,
+            Ids = input.Ids
+        };
 
-            if (IsRoleMode(input.Mode))
-            {
-                await _organizationUnitAppService.AddRolesAsync(payload);
-                return LayuiResult.Ok($"已添加 {input.Ids.Length} 个角色");
-            }
+        if (IsRoleMode(input.Mode))
+        {
+            await _organizationUnitAppService.AddRolesAsync(payload);
+            return LayuiResult.Ok($"已添加 {input.Ids.Length} 个角色");
+        }
 
-            await _organizationUnitAppService.AddUsersAsync(payload);
-            return LayuiResult.Ok($"已添加 {input.Ids.Length} 个成员");
-        });
+        await _organizationUnitAppService.AddUsersAsync(payload);
+        return LayuiResult.Ok($"已添加 {input.Ids.Length} 个成员");
     }
 
     /// <summary>批量移除机构下的成员 / 角色。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public Task<IActionResult> RemoveMembers(OrganizationUnitMemberActionInput input)
+    public async Task<LayuiResult> RemoveMembers(OrganizationUnitMemberActionInput input)
     {
-        return ExecuteAsync(async () =>
+        if (input.Ids is null || input.Ids.Length == 0)
         {
-            if (input.Ids is null || input.Ids.Length == 0)
-            {
-                return LayuiResult.Error("请先勾选要移除的项");
-            }
+            return LayuiResult.Error("请先勾选要移除的项");
+        }
 
-            var payload = new UpdateOrganizationUnitMembersInput
-            {
-                OrganizationUnitId = input.OrganizationUnitId,
-                Ids = input.Ids
-            };
+        var payload = new UpdateOrganizationUnitMembersInput
+        {
+            OrganizationUnitId = input.OrganizationUnitId,
+            Ids = input.Ids
+        };
 
-            if (IsRoleMode(input.Mode))
-            {
-                await _organizationUnitAppService.RemoveRolesAsync(payload);
-                return LayuiResult.Ok($"已移除 {input.Ids.Length} 个角色");
-            }
+        if (IsRoleMode(input.Mode))
+        {
+            await _organizationUnitAppService.RemoveRolesAsync(payload);
+            return LayuiResult.Ok($"已移除 {input.Ids.Length} 个角色");
+        }
 
-            await _organizationUnitAppService.RemoveUsersAsync(payload);
-            return LayuiResult.Ok($"已移除 {input.Ids.Length} 个成员");
-        });
+        await _organizationUnitAppService.RemoveUsersAsync(payload);
+        return LayuiResult.Ok($"已移除 {input.Ids.Length} 个成员");
     }
 
     /// <summary>上级机构树：新增与编辑共用，完整机构树（编辑时只是默认选中当前上级）。</summary>

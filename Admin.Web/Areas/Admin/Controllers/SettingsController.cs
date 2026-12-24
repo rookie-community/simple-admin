@@ -2,16 +2,14 @@ using Admin.Localization;
 using Admin.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Localization;
-using Microsoft.Extensions.Logging;
 using Volo.Abp;
+using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.Authorization;
 using Volo.Abp.Emailing;
 using Volo.Abp.Localization;
 using Volo.Abp.MultiTenancy;
 using Volo.Abp.SettingManagement;
-using Volo.Abp.Settings;
 using Volo.Abp.Timing;
 using Volo.Abp.Validation;
 
@@ -34,7 +32,7 @@ namespace Admin.Web.Areas.Admin.Controllers;
 /// </summary>
 [Area("Admin")]
 [Authorize(SettingManagementPermissions.Emailing)]
-public class SettingsController : AdminAreaController
+public class SettingsController : AbpController
 {
     private readonly ISettingManager _settingManager;
     private readonly ICurrentTenant _currentTenant;
@@ -47,9 +45,7 @@ public class SettingsController : AdminAreaController
         ICurrentTenant currentTenant,
         IEmailSettingsAppService emailSettingsAppService,
         IConfiguration configuration,
-        IStringLocalizer<AdminResource> localizer,
-        ILoggerFactory loggerFactory)
-        : base(loggerFactory)
+        IStringLocalizer<AdminResource> localizer)
     {
         _settingManager = settingManager;
         _currentTenant = currentTenant;
@@ -59,153 +55,139 @@ public class SettingsController : AdminAreaController
     }
 
     /// <summary>设置管理页（服务端渲染初始值）。</summary>
-    public Task<IActionResult> Index()
+    public async Task<IActionResult> Index()
     {
-        return ExecuteViewAsync(async () =>
+        var model = new SettingsIndexViewModel
         {
-            var model = new SettingsIndexViewModel
-            {
-                Email = await BuildEmailViewModelAsync(),
-                General = await BuildGeneralViewModelAsync()
-            };
+            Email = await BuildEmailViewModelAsync(),
+            General = await BuildGeneralViewModelAsync()
+        };
 
-            return View(model);
-        });
+        return View(model);
     }
 
     /// <summary>读取邮件设置（AJAX 刷新用；密码永不回显）。</summary>
     [HttpGet]
-    public Task<IActionResult> GetEmailSettings()
+    public async Task<LayuiResult> GetEmailSettings()
     {
-        return ExecuteAsync(async () =>
-            LayuiResult.OkData(await BuildEmailViewModelAsync()));
+        return LayuiResult.OkData(await BuildEmailViewModelAsync());
     }
 
     /// <summary>读取本地化/通用设置（AJAX 刷新用）。</summary>
     [HttpGet]
-    public Task<IActionResult> GetGeneralSettings()
+    public async Task<LayuiResult> GetGeneralSettings()
     {
-        return ExecuteAsync(async () =>
-            LayuiResult.OkData(await BuildGeneralViewModelAsync()));
+        return LayuiResult.OkData(await BuildGeneralViewModelAsync());
     }
 
     /// <summary>保存邮件设置（邮件 Tab）。密码留空 = 不修改。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public Task<IActionResult> SaveEmailSettings(EmailSettingSaveInput input)
+    public async Task<LayuiResult> SaveEmailSettings(EmailSettingSaveInput input)
     {
-        return ExecuteAsync(async () =>
+        // 必填校验（D3/Q5 口径：Host / Port / 发件地址）
+        if (string.IsNullOrWhiteSpace(input.SmtpHost))
         {
-            // 必填校验（D3/Q5 口径：Host / Port / 发件地址）
-            if (string.IsNullOrWhiteSpace(input.SmtpHost))
-            {
-                return LayuiResult.Error(_localizer["Settings:HostRequired"].Value);
-            }
+            return LayuiResult.Error(_localizer["Settings:HostRequired"].Value);
+        }
 
-            var port = input.SmtpPort?.Trim();
-            if (!int.TryParse(port, out var portNumber) || portNumber < 1 || portNumber > 65535)
-            {
-                return LayuiResult.Error(_localizer["Settings:PortInvalid"].Value);
-            }
+        var port = input.SmtpPort?.Trim();
+        if (!int.TryParse(port, out var portNumber) || portNumber < 1 || portNumber > 65535)
+        {
+            return LayuiResult.Error(_localizer["Settings:PortInvalid"].Value);
+        }
 
-            if (string.IsNullOrWhiteSpace(input.DefaultFromAddress))
-            {
-                return LayuiResult.Error(_localizer["Settings:FromAddressRequired"].Value);
-            }
+        if (string.IsNullOrWhiteSpace(input.DefaultFromAddress))
+        {
+            return LayuiResult.Error(_localizer["Settings:FromAddressRequired"].Value);
+        }
 
-            // 非密码字段：按输入保存（随上下文写 G 或 T）
-            await WriteSettingAsync(EmailSettingNames.Smtp.Host, input.SmtpHost!.Trim());
-            await WriteSettingAsync(EmailSettingNames.Smtp.Port, port);
-            await WriteSettingAsync(EmailSettingNames.Smtp.UserName, input.SmtpUserName?.Trim() ?? string.Empty);
-            await WriteSettingAsync(EmailSettingNames.Smtp.Domain, input.SmtpDomain?.Trim() ?? string.Empty);
-            await WriteSettingAsync(EmailSettingNames.Smtp.EnableSsl, input.SmtpEnableSsl.ToString().ToLowerInvariant());
-            await WriteSettingAsync(EmailSettingNames.Smtp.UseDefaultCredentials, input.SmtpUseDefaultCredentials.ToString().ToLowerInvariant());
-            await WriteSettingAsync(EmailSettingNames.DefaultFromAddress, input.DefaultFromAddress!.Trim());
-            await WriteSettingAsync(EmailSettingNames.DefaultFromDisplayName, input.DefaultFromDisplayName?.Trim() ?? string.Empty);
+        // 非密码字段：按输入保存（随上下文写 G 或 T）
+        await WriteSettingAsync(EmailSettingNames.Smtp.Host, input.SmtpHost!.Trim());
+        await WriteSettingAsync(EmailSettingNames.Smtp.Port, port);
+        await WriteSettingAsync(EmailSettingNames.Smtp.UserName, input.SmtpUserName?.Trim() ?? string.Empty);
+        await WriteSettingAsync(EmailSettingNames.Smtp.Domain, input.SmtpDomain?.Trim() ?? string.Empty);
+        await WriteSettingAsync(EmailSettingNames.Smtp.EnableSsl, input.SmtpEnableSsl.ToString().ToLowerInvariant());
+        await WriteSettingAsync(EmailSettingNames.Smtp.UseDefaultCredentials, input.SmtpUseDefaultCredentials.ToString().ToLowerInvariant());
+        await WriteSettingAsync(EmailSettingNames.DefaultFromAddress, input.DefaultFromAddress!.Trim());
+        await WriteSettingAsync(EmailSettingNames.DefaultFromDisplayName, input.DefaultFromDisplayName?.Trim() ?? string.Empty);
 
-            // D4：密码为空 = 不修改；非空则写入（由设置体系按 IsEncrypted 加密落库）
-            if (!string.IsNullOrEmpty(input.SmtpPassword))
-            {
-                await WriteSettingAsync(EmailSettingNames.Smtp.Password, input.SmtpPassword);
-            }
+        // D4：密码为空 = 不修改；非空则写入（由设置体系按 IsEncrypted 加密落库）
+        if (!string.IsNullOrEmpty(input.SmtpPassword))
+        {
+            await WriteSettingAsync(EmailSettingNames.Smtp.Password, input.SmtpPassword);
+        }
 
-            return LayuiResult.Ok(_localizer["Settings:Saved"].Value);
-        });
+        return LayuiResult.Ok(_localizer["Settings:Saved"].Value);
     }
 
     /// <summary>保存本地化/通用设置（默认语言 + 时区；留空 = 不修改）。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public Task<IActionResult> SaveGeneralSettings(GeneralSettingSaveInput input)
+    public async Task<LayuiResult> SaveGeneralSettings(GeneralSettingSaveInput input)
     {
-        return ExecuteAsync(async () =>
+        if (!string.IsNullOrWhiteSpace(input.DefaultLanguage))
         {
-            if (!string.IsNullOrWhiteSpace(input.DefaultLanguage))
-            {
-                await WriteSettingAsync(
-                    LocalizationSettingNames.DefaultLanguage,
-                    input.DefaultLanguage.Trim());
-            }
+            await WriteSettingAsync(
+                LocalizationSettingNames.DefaultLanguage,
+                input.DefaultLanguage.Trim());
+        }
 
-            if (!string.IsNullOrWhiteSpace(input.TimeZone))
-            {
-                await WriteSettingAsync(TimingSettingNames.TimeZone, input.TimeZone.Trim());
-            }
+        if (!string.IsNullOrWhiteSpace(input.TimeZone))
+        {
+            await WriteSettingAsync(TimingSettingNames.TimeZone, input.TimeZone.Trim());
+        }
 
-            return LayuiResult.Ok(_localizer["Settings:Saved"].Value);
-        });
+        return LayuiResult.Ok(_localizer["Settings:Saved"].Value);
     }
 
     /// <summary>发送测试邮件（D5/Q2 行为契约：禁止假成功）。</summary>
     [HttpPost]
     [Authorize(SettingManagementPermissions.EmailingTest)]
     [IgnoreAntiforgeryToken]
-    public Task<IActionResult> SendTestEmail(TestEmailInput input)
+    public async Task<LayuiResult> SendTestEmail(TestEmailInput input)
     {
-        return ExecuteAsync(async () =>
+        if (string.IsNullOrWhiteSpace(input.TargetEmailAddress))
         {
-            if (string.IsNullOrWhiteSpace(input.TargetEmailAddress))
+            return LayuiResult.Error(_localizer["Settings:TestEmail:TargetRequired"].Value);
+        }
+
+        // 与 AdminDomainModule 同一配置来源判定（C-5/Q7：Email:IsEnabled 保持配置文件级）
+        var isEmailEnabled = _configuration.GetValue<bool?>("Email:IsEnabled") ?? false;
+
+        if (!isEmailEnabled)
+        {
+            // 明确"邮件未启用"业务提示——绝不委托 NullEmailSender 走"静默成功"分支
+            return LayuiResult.Error(_localizer["Email:NotEnabled"].Value);
+        }
+
+        // 发件人取当前 Provider 语义下的 DefaultFromAddress；未配置时要求先配置（SendTestEmailInput 的
+        // SenderEmailAddress 为必填，缺失会在发信时才失败，提前给出可读提示）
+        var senderAddress = await ReadSettingAsync(EmailSettingNames.DefaultFromAddress);
+
+        if (string.IsNullOrWhiteSpace(senderAddress))
+        {
+            return LayuiResult.Error(_localizer["Settings:TestEmail:SenderRequired"].Value);
+        }
+
+        try
+        {
+            await _emailSettingsAppService.SendTestEmailAsync(new SendTestEmailInput
             {
-                return LayuiResult.Error(_localizer["Settings:TestEmail:TargetRequired"].Value);
-            }
+                SenderEmailAddress = senderAddress,
+                TargetEmailAddress = input.TargetEmailAddress!.Trim(),
+                Subject = input.Subject,
+                Body = input.Body
+            });
+        }
+        catch (Exception ex) when (ex is not AbpAuthorizationException and not AbpValidationException)
+        {
+            // SMTP 异常（SmtpException 等）映射为可读业务错误，由统一异常过滤器转 LayuiResult.Error
+            throw new UserFriendlyException(
+                string.Format(_localizer["Settings:TestEmail:Failed"].Value, ex.Message));
+        }
 
-            // 与 AdminDomainModule 同一配置来源判定（C-5/Q7：Email:IsEnabled 保持配置文件级）
-            var isEmailEnabled = _configuration.GetValue<bool?>("Email:IsEnabled") ?? false;
-
-            if (!isEmailEnabled)
-            {
-                // 明确"邮件未启用"业务提示——绝不委托 NullEmailSender 走"静默成功"分支
-                return LayuiResult.Error(_localizer["Email:NotEnabled"].Value);
-            }
-
-            // 发件人取当前 Provider 语义下的 DefaultFromAddress；未配置时要求先配置（SendTestEmailInput 的
-            // SenderEmailAddress 为必填，缺失会在发信时才失败，提前给出可读提示）
-            var senderAddress = await ReadSettingAsync(EmailSettingNames.DefaultFromAddress);
-
-            if (string.IsNullOrWhiteSpace(senderAddress))
-            {
-                return LayuiResult.Error(_localizer["Settings:TestEmail:SenderRequired"].Value);
-            }
-
-            try
-            {
-                await _emailSettingsAppService.SendTestEmailAsync(new SendTestEmailInput
-                {
-                    SenderEmailAddress = senderAddress,
-                    TargetEmailAddress = input.TargetEmailAddress!.Trim(),
-                    Subject = input.Subject,
-                    Body = input.Body
-                });
-            }
-            catch (Exception ex) when (ex is not AbpAuthorizationException and not AbpValidationException)
-            {
-                // SMTP 异常（SmtpException 等）映射为可读业务错误，由 ExecuteAsync 统一转 LayuiResult.Error
-                throw new UserFriendlyException(
-                    string.Format(_localizer["Settings:TestEmail:Failed"].Value, ex.Message));
-            }
-
-            return LayuiResult.Ok(_localizer["Settings:TestEmail:Sent"].Value);
-        });
+        return LayuiResult.Ok(_localizer["Settings:TestEmail:Sent"].Value);
     }
 
     /* ------------------------------ Provider 语义（D3/Q5） ------------------------------ */

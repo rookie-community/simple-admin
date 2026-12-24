@@ -157,11 +157,13 @@
     </div>
 
     <script src="~/lib/layui-admin/layui/layui.js"></script>
-    <script src="~/js/admin-ui.js"></script>
     <script>
-        layui.use(['layer', 'laydate'], function () {
+        layui.config({
+            base: '/lib/layui-admin/'
+        }).use(['index', 'layer', 'laydate'], function () {
             var $ = layui.$;
             var layer = layui.layer;
+            var admin = layui.admin;
             var laydate = layui.laydate;
 
             laydate.render({ elem: '#dgStart', type: 'datetime', format: 'yyyy-MM-dd HH:mm' });
@@ -177,16 +179,43 @@
                     layer.msg('请完整填写被委托人与起止时间', { icon: 2 });
                     return;
                 }
-                AdminUI.post('@Url.Action("CreateDelegation", "MyProfile", area)', payload, function () {
-                    location.reload();
+                var loading = layer.load(2, { shade: 0.1 });
+
+                admin.req({
+                    url: '@Url.Action("CreateDelegation", "MyProfile", area)',
+                    type: 'POST',
+                    data: payload,
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                            location.reload();
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
+                    }
                 });
             });
 
             $(document).on('click', '[data-id]', function () {
                 var id = $(this).data('id');
-                AdminUI.confirm('确定删除该委托？', function () {
-                    AdminUI.post('@Url.Action("DeleteDelegation", "MyProfile", area)', { id: id }, function () {
-                        location.reload();
+                layer.confirm('确定删除该委托？', { icon: 3, title: '提示' }, function (index) {
+                    layer.close(index);
+                    var loading = layer.load(2, { shade: 0.1 });
+
+                    admin.req({
+                        url: '@Url.Action("DeleteDelegation", "MyProfile", area)',
+                        type: 'POST',
+                        data: { id: id },
+                        traditional: true,
+                        done: function (res) {
+                            layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                                location.reload();
+                            });
+                        },
+                        complete: function () {
+                            layer.close(loading);
+                        }
                     });
                 });
             });

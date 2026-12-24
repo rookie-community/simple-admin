@@ -1,8 +1,7 @@
 using Admin.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
-using Volo.Abp;
+using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.BackgroundJobs;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Linq;
@@ -23,16 +22,14 @@ namespace Admin.Web.Areas.Admin.Controllers;
 /// </summary>
 [Area("Admin")]
 [Authorize]
-public class BackgroundJobsController : AdminAreaController
+public class BackgroundJobsController : AbpController
 {
     private readonly IRepository<BackgroundJobRecord, Guid> _jobRepository;
     private readonly IAsyncQueryableExecuter _asyncExecuter;
 
     public BackgroundJobsController(
         IRepository<BackgroundJobRecord, Guid> jobRepository,
-        IAsyncQueryableExecuter asyncExecuter,
-        ILoggerFactory loggerFactory)
-        : base(loggerFactory)
+        IAsyncQueryableExecuter asyncExecuter)
     {
         _jobRepository = jobRepository;
         _asyncExecuter = asyncExecuter;
@@ -49,44 +46,41 @@ public class BackgroundJobsController : AdminAreaController
     /// 注意必须 [FromQuery]：否则路由值 action="GetList" 会污染同名筛选属性（参见 SecurityLogsController 的坑）。
     /// </summary>
     [HttpGet]
-    public Task<IActionResult> GetList([FromQuery] BackgroundJobQueryInput input)
+    public async Task<LayuiResult> GetList([FromQuery] BackgroundJobQueryInput input)
     {
-        return ExecuteAsync(async () =>
+        var jobName = Normalize(input.JobName);
+        var isAbandoned = ParseState(input.IsAbandoned);
+
+        var skipCount = (Math.Max(input.Page, 1) - 1) * input.Limit;
+
+        var queryable = await _jobRepository.GetQueryableAsync();
+
+        var query = queryable
+            .WhereIf(jobName != null, x => x.JobName.Contains(jobName!))
+            .WhereIf(isAbandoned.HasValue, x => x.IsAbandoned == isAbandoned!.Value);
+
+        // IBackgroundJobRepository 没有带排序的分页 API，标准仓储配合 AsyncExecuter
+        // 在服务端组装 LINQ（排序：最新的作业排前面，与队列「即将拾取」的直觉一致）
+        var totalCount = await _asyncExecuter.CountAsync(query);
+
+        var items = await _asyncExecuter.ToListAsync(
+            query.OrderByDescending(x => x.CreationTime)
+                 .Skip(skipCount)
+                 .Take(input.Limit));
+
+        var rows = items.Select(x => new BackgroundJobListDto
         {
-            var jobName = Normalize(input.JobName);
-            var isAbandoned = ParseState(input.IsAbandoned);
+            Id = x.Id,
+            JobName = x.JobName,
+            JobArgs = x.JobArgs,
+            TryCount = x.TryCount,
+            CreationTime = x.CreationTime,
+            NextTryTime = x.NextTryTime,
+            LastTryTime = x.LastTryTime,
+            IsAbandoned = x.IsAbandoned
+        }).ToList();
 
-            var skipCount = (Math.Max(input.Page, 1) - 1) * input.Limit;
-
-            var queryable = await _jobRepository.GetQueryableAsync();
-
-            var query = queryable
-                .WhereIf(jobName != null, x => x.JobName.Contains(jobName!))
-                .WhereIf(isAbandoned.HasValue, x => x.IsAbandoned == isAbandoned!.Value);
-
-            // IBackgroundJobRepository 没有带排序的分页 API，标准仓储配合 AsyncExecuter
-            // 在服务端组装 LINQ（排序：最新的作业排前面，与队列「即将拾取」的直觉一致）
-            var totalCount = await _asyncExecuter.CountAsync(query);
-
-            var items = await _asyncExecuter.ToListAsync(
-                query.OrderByDescending(x => x.CreationTime)
-                     .Skip(skipCount)
-                     .Take(input.Limit));
-
-            var rows = items.Select(x => new BackgroundJobListDto
-            {
-                Id = x.Id,
-                JobName = x.JobName,
-                JobArgs = x.JobArgs,
-                TryCount = x.TryCount,
-                CreationTime = x.CreationTime,
-                NextTryTime = x.NextTryTime,
-                LastTryTime = x.LastTryTime,
-                IsAbandoned = x.IsAbandoned
-            }).ToList();
-
-            return LayuiResult.OkTable(totalCount, rows);
-        });
+        return LayuiResult.OkTable(totalCount, rows);
     }
 
     /// <summary>
@@ -95,35 +89,29 @@ public class BackgroundJobsController : AdminAreaController
     /// </summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public Task<IActionResult> Retry(Guid id)
+    public async Task<LayuiResult> Retry(Guid id)
     {
-        return ExecuteAsync(async () =>
-        {
-            var job = await _jobRepository.GetAsync(id);
+        var job = await _jobRepository.GetAsync(id);
 
-            job.TryCount = 0;
-            job.IsAbandoned = false;
-            job.NextTryTime = Clock.Now;
+        job.TryCount = 0;
+        job.IsAbandoned = false;
+        job.NextTryTime = Clock.Now;
 
-            await _jobRepository.UpdateAsync(job);
+        await _jobRepository.UpdateAsync(job);
 
-            return LayuiResult.Ok("作业已放回队列，等待 worker 重新执行");
-        });
+        return LayuiResult.Ok("作业已放回队列，等待 worker 重新执行");
     }
 
     /// <summary>删除：把作业记录从队列移除，worker 不再拾取（正在执行中的该次执行不受影响）。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public Task<IActionResult> Delete(Guid id)
+    public async Task<LayuiResult> Delete(Guid id)
     {
-        return ExecuteAsync(async () =>
-        {
-            var job = await _jobRepository.GetAsync(id);
+        var job = await _jobRepository.GetAsync(id);
 
-            await _jobRepository.DeleteAsync(job);
+        await _jobRepository.DeleteAsync(job);
 
-            return LayuiResult.Ok("作业已从队列移除");
-        });
+        return LayuiResult.Ok("作业已从队列移除");
     }
 
     private static string? Normalize(string? value) =>

@@ -1,5 +1,3 @@
-using System.Threading.Tasks;
-using Admin.Data;
 using Admin.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

@@ -87,13 +87,39 @@
     </script>
 
     <script src="~/lib/layui-admin/layui/layui.js"></script>
-    <script src="~/js/admin-ui.js"></script>
     <script>
-        layui.use(['table', 'form', 'layer'], function () {
+        layui.config({
+            base: '/lib/layui-admin/'
+        }).use(['index', 'table', 'form', 'layer'], function () {
             var $ = layui.$;
             var table = layui.table;
             var form = layui.form;
             var layer = layui.layer;
+            var admin = layui.admin;
+
+            function escapeHtml(value) {
+                return String(value === null || value === undefined ? '' : value)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function pad(value) {
+                return value < 10 ? '0' + value : '' + value;
+            }
+
+            // 列表里的日期只到分钟
+            function formatDate(value) {
+                var date = new Date(value);
+                if (!value || isNaN(date.getTime())) {
+                    return '—';
+                }
+
+                return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
+                    + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+            }
 
             var urls = {
                 list: '@Url.Action("GetList", "Roles", area)',
@@ -119,7 +145,8 @@
                 method: 'get',
                 toolbar: '#roleTableToolbar',
                 defaultToolbar: ['filter', 'print'],
-                height: 'full-' + AdminUI.fullHeightGap($('#roleTable')),
+                // layui 的 'full-N' 表示「视口高度 - N」，N 取表格顶部到视口顶部的距离加底部留白 45
+                height: 'full-' + (Math.ceil($('#roleTable').offset().top) + 45),
                 page: true,
                 limit: 10,
                 limits: [10, 20, 50, 100],
@@ -127,7 +154,7 @@
                 text: { none: '暂无数据' },
                 cols: [[
                     { type: 'checkbox', fixed: 'left' },
-                    { field: 'name', title: '角色名称', minWidth: 200, sort: true, templet: function (d) { return AdminUI.escapeHtml(d.name); } },
+                    { field: 'name', title: '角色名称', minWidth: 200, sort: true, templet: function (d) { return escapeHtml(d.name); } },
                     { field: 'isDefault', title: '默认角色', width: 110, align: 'center', sort: true, templet: function (d) { return boolBadge(d.isDefault); } },
                     { field: 'isPublic', title: '公共角色', width: 110, align: 'center', sort: true, templet: function (d) { return boolBadge(d.isPublic); } },
                     {
@@ -137,7 +164,7 @@
                                 : '<span class="layui-badge layui-bg-cyan">自定义</span>';
                         }
                     },
-                    { field: 'creationTime', title: '创建时间', width: 170, sort: true, templet: function (d) { return AdminUI.formatDate(d.creationTime); } },
+                    { field: 'creationTime', title: '创建时间', width: 170, sort: true, templet: function (d) { return formatDate(d.creationTime); } },
                     // 操作列宽度需容纳 查看 / 编辑 / 权限配置 / 删除 四个按钮，过窄会被单元格裁切
                     { title: '操作', width: 330, align: 'center', fixed: 'right', toolbar: '#roleRowToolbar' }
                 ]]
@@ -150,11 +177,35 @@
 
             var active = {
                 add: function () {
-                    AdminUI.openFormLayer({
-                        url: urls.create,
+                    layer.open({
+                        type: 2,
                         title: '新增角色',
+                        content: urls.create,
                         area: ['520px', '380px'],
-                        onSaved: function () { tableIns.reload(); }
+                        shadeClose: false,
+                        btn: ['保存', '取消'],
+                        yes: function (index, layero) {
+                            window.dialogResult = false;
+
+                            // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
+                            var iframe = layero.find('iframe')[0];
+                            var submitBtn = iframe && iframe.contentWindow
+                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                                : null;
+
+                            if (submitBtn) {
+                                submitBtn.click();
+                            } else {
+                                layer.msg('表单尚未加载完成，请稍后重试', { offset: '15px', icon: 2 });
+                            }
+                        },
+                        end: function () {
+                            if (window.dialogResult === true) {
+                                window.dialogResult = false;
+
+                                tableIns.reload();
+                            }
+                        }
                     });
                 },
 
@@ -164,29 +215,83 @@
                         return;
                     }
 
-                    AdminUI.openFormLayer({
-                        url: urls.edit + '?id=' + encodeURIComponent(row.id),
-                        title: '编辑角色 - ' + AdminUI.escapeHtml(row.name),
+                    layer.open({
+                        type: 2,
+                        title: '编辑角色 - ' + escapeHtml(row.name),
+                        content: urls.edit + '?id=' + encodeURIComponent(row.id),
                         area: ['520px', '380px'],
-                        onSaved: function () { tableIns.reload(); }
+                        shadeClose: false,
+                        btn: ['保存', '取消'],
+                        yes: function (index, layero) {
+                            window.dialogResult = false;
+
+                            // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
+                            var iframe = layero.find('iframe')[0];
+                            var submitBtn = iframe && iframe.contentWindow
+                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                                : null;
+
+                            if (submitBtn) {
+                                submitBtn.click();
+                            } else {
+                                layer.msg('表单尚未加载完成，请稍后重试', { offset: '15px', icon: 2 });
+                            }
+                        },
+                        end: function () {
+                            if (window.dialogResult === true) {
+                                window.dialogResult = false;
+
+                                tableIns.reload();
+                            }
+                        }
                     });
                 },
 
                 detail: function (row) {
-                    AdminUI.openViewLayer({
-                        url: urls.detail + '?id=' + encodeURIComponent(row.id),
-                        title: '角色详情 - ' + AdminUI.escapeHtml(row.name),
-                        area: ['560px', '420px']
+                    layer.open({
+                        type: 2,
+                        title: '角色详情 - ' + escapeHtml(row.name),
+                        content: urls.detail + '?id=' + encodeURIComponent(row.id),
+                        area: ['560px', '420px'],
+                        shadeClose: true,
+                        btn: ['关闭'],
+                        yes: function (index) {
+                            layer.close(index);
+                        }
                     });
                 },
 
                 permission: function (row) {
-                    AdminUI.openFormLayer({
-                        url: urls.permission + '?providerName=R&providerKey=' + encodeURIComponent(row.name)
+                    layer.open({
+                        type: 2,
+                        title: '角色权限 - ' + escapeHtml(row.name),
+                        content: urls.permission + '?providerName=R&providerKey=' + encodeURIComponent(row.name)
                             + '&displayName=' + encodeURIComponent(row.name),
-                        title: '角色权限 - ' + AdminUI.escapeHtml(row.name),
                         area: ['780px', '620px'],
-                        onSaved: function () { tableIns.reload(); }
+                        shadeClose: false,
+                        btn: ['保存', '取消'],
+                        yes: function (index, layero) {
+                            window.dialogResult = false;
+
+                            // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
+                            var iframe = layero.find('iframe')[0];
+                            var submitBtn = iframe && iframe.contentWindow
+                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                                : null;
+
+                            if (submitBtn) {
+                                submitBtn.click();
+                            } else {
+                                layer.msg('表单尚未加载完成，请稍后重试', { offset: '15px', icon: 2 });
+                            }
+                        },
+                        end: function () {
+                            if (window.dialogResult === true) {
+                                window.dialogResult = false;
+
+                                tableIns.reload();
+                            }
+                        }
                     });
                 },
 
@@ -196,8 +301,24 @@
                         return;
                     }
 
-                    AdminUI.confirm('确定删除角色「' + AdminUI.escapeHtml(row.name) + '」吗？该角色下的授权会一并清除。', function () {
-                        AdminUI.post(urls.del, { id: row.id }, function () { tableIns.reload(); });
+                    layer.confirm('确定删除角色「' + escapeHtml(row.name) + '」吗？该角色下的授权会一并清除。', { icon: 3, title: '提示' }, function (index) {
+                        layer.close(index);
+                        var loading = layer.load(2, { shade: 0.1 });
+
+                        admin.req({
+                            url: urls.del,
+                            type: 'POST',
+                            data: { id: row.id },
+                            traditional: true,
+                            done: function (res) {
+                                layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                                    tableIns.reload();
+                                });
+                            },
+                            complete: function () {
+                                layer.close(loading);
+                            }
+                        });
                     });
                 },
 
@@ -218,10 +339,26 @@
                         return;
                     }
 
-                    AdminUI.confirm('确定删除选中的 ' + rows.length + ' 个角色吗？', function () {
-                        AdminUI.post(urls.batchDelete, {
-                            ids: rows.map(function (row) { return row.id; })
-                        }, function () { tableIns.reload(); });
+                    layer.confirm('确定删除选中的 ' + rows.length + ' 个角色吗？', { icon: 3, title: '提示' }, function (index) {
+                        layer.close(index);
+                        var loading = layer.load(2, { shade: 0.1 });
+
+                        admin.req({
+                            url: urls.batchDelete,
+                            type: 'POST',
+                            data: {
+                                ids: rows.map(function (row) { return row.id; })
+                            },
+                            traditional: true,
+                            done: function (res) {
+                                layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                                    tableIns.reload();
+                                });
+                            },
+                            complete: function () {
+                                layer.close(loading);
+                            }
+                        });
                     });
                 },
 

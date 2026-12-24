@@ -1,9 +1,4 @@
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using Volo.Abp.Identity.AspNetCore;
 using IdentityConstants = Microsoft.AspNetCore.Identity.IdentityConstants;
 using IdentityUser = Volo.Abp.Identity.IdentityUser;
 

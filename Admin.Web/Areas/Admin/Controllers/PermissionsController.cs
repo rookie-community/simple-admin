@@ -1,8 +1,8 @@
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
 using Admin.Permissions;
 using Admin.Web.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.Identity;
 using Volo.Abp.PermissionManagement;
@@ -17,16 +17,14 @@ namespace Admin.Web.Areas.Admin.Controllers;
 /// </summary>
 [Area("Admin")]
 [Authorize]
-public class PermissionsController : AdminAreaController
+public class PermissionsController : AbpController
 {
     private readonly IPermissionAppService _permissionAppService;
     private readonly IPermissionChecker _permissionChecker;
 
     public PermissionsController(
         IPermissionAppService permissionAppService,
-        IPermissionChecker permissionChecker,
-        ILoggerFactory loggerFactory)
-        : base(loggerFactory)
+        IPermissionChecker permissionChecker)
     {
         _permissionAppService = permissionAppService;
         _permissionChecker = permissionChecker;
@@ -38,85 +36,79 @@ public class PermissionsController : AdminAreaController
     /// 因此列表页可通过 displayName 传入用户名 / 角色名用于标题展示。
     /// </summary>
     [HttpGet]
-    public Task<IActionResult> Configure(string providerName, string providerKey, string? displayName = null)
+    public async Task<IActionResult> Configure(string providerName, string providerKey, string? displayName = null)
     {
-        return ExecuteViewAsync(async () =>
+        var provider = NormalizeProvider(providerName);
+
+        if (string.IsNullOrWhiteSpace(providerKey))
         {
-            var provider = NormalizeProvider(providerName);
+            return View("ErrorPage", "缺少权限主体标识");
+        }
 
-            if (string.IsNullOrWhiteSpace(providerKey))
-            {
-                return View("ErrorPage", "缺少权限主体标识");
-            }
+        // 列表页只给有权限的账号显示入口，这里再兜一层，防住直接拼 URL 访问
+        if (!await CanConfigureAsync(provider))
+        {
+            return View("ErrorPage", "您没有配置该权限的权限");
+        }
 
-            // 列表页只给有权限的账号显示入口，这里再兜一层，防住直接拼 URL 访问
-            if (!await CanConfigureAsync(provider))
-            {
-                return View("ErrorPage", "您没有配置该权限的权限");
-            }
+        var permissions = await _permissionAppService.GetAsync(provider, providerKey);
 
-            var permissions = await _permissionAppService.GetAsync(provider, providerKey);
+        var groups = permissions.Groups.Select(x => BuildGroupNode(x, provider, providerKey)).ToList();
+        var rows = BuildRows(groups);
 
-            var groups = permissions.Groups.Select(x => BuildGroupNode(x, provider, providerKey)).ToList();
-            var rows = BuildRows(groups);
+        var model = new PermissionConfigureViewModel
+        {
+            ProviderName = provider,
+            ProviderKey = providerKey,
+            DisplayName = !string.IsNullOrWhiteSpace(displayName)
+                ? displayName!
+                : permissions.EntityDisplayName ?? providerKey,
+            PermissionCount = rows.Count(x => !x.IsGroup),
+            InheritedCount = rows.Count(x => !x.IsGroup && x.IsInherited),
+            SubmittableCount = rows.Count(x => !x.IsGroup && x.Index >= 0),
+            Rows = rows
+        };
 
-            var model = new PermissionConfigureViewModel
-            {
-                ProviderName = provider,
-                ProviderKey = providerKey,
-                DisplayName = !string.IsNullOrWhiteSpace(displayName)
-                    ? displayName!
-                    : permissions.EntityDisplayName ?? providerKey,
-                PermissionCount = rows.Count(x => !x.IsGroup),
-                InheritedCount = rows.Count(x => !x.IsGroup && x.IsInherited),
-                SubmittableCount = rows.Count(x => !x.IsGroup && x.Index >= 0),
-                Rows = rows
-            };
-
-            return View(model);
-        });
+        return View(model);
     }
 
     /// <summary>保存权限配置（覆盖式：未勾选的权限会以 false 提交并回收）。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public Task<IActionResult> Update(PermissionUpdateInput input)
+    public async Task<LayuiResult> Update(PermissionUpdateInput input)
     {
-        return ExecuteAsync(async () =>
+        var provider = NormalizeProvider(input.ProviderName);
+
+        if (string.IsNullOrWhiteSpace(input.ProviderKey))
         {
-            var provider = NormalizeProvider(input.ProviderName);
+            return LayuiResult.Error("缺少权限主体标识");
+        }
 
-            if (string.IsNullOrWhiteSpace(input.ProviderKey))
-            {
-                return LayuiResult.Error("缺少权限主体标识");
-            }
+        if (!await CanConfigureAsync(provider))
+        {
+            return LayuiResult.Error("您没有配置该权限的权限", 403);
+        }
 
-            if (!await CanConfigureAsync(provider))
-            {
-                return LayuiResult.Error("您没有配置该权限的权限", 403);
-            }
+        if (input.Permissions.Count == 0)
+        {
+            // 主体没有任何「可自行管理」的权限项（例如权限全部来自所属角色），
+            // 此时无内容可写，按成功处理避免前端报错。
+            return LayuiResult.Ok("没有需要变更的权限");
+        }
 
-            if (input.Permissions.Count == 0)
-            {
-                // 主体没有任何「可自行管理」的权限项（例如权限全部来自所属角色），
-                // 此时无内容可写，按成功处理避免前端报错。
-                return LayuiResult.Ok("没有需要变更的权限");
-            }
-
-            await _permissionAppService.UpdateAsync(provider, input.ProviderKey, new UpdatePermissionsDto
-            {
-                Permissions = input.Permissions
-                    .Where(x => !string.IsNullOrWhiteSpace(x.Name))
-                    .Select(x => new UpdatePermissionDto
-                    {
-                        Name = x.Name.Trim(),
-                        IsGranted = x.IsGranted
-                    })
-                    .ToArray()
-            });
-
-            return LayuiResult.Ok("权限已保存，相关用户下次请求即生效");
+        await _permissionAppService.UpdateAsync(provider, input.ProviderKey, new UpdatePermissionsDto
+        {
+            Permissions = input.Permissions
+                .Where(x => !string.IsNullOrWhiteSpace(x.Name))
+                .Select(x => new UpdatePermissionDto
+                {
+                    Name = x.Name.Trim(),
+                    IsGranted = x.IsGranted
+                })
+                .ToArray()
         });
+
+        return LayuiResult.Ok("权限已保存，相关用户下次请求即生效");
     }
 
     /// <summary>

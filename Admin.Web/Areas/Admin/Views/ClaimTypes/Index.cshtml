@@ -84,14 +84,26 @@
     </script>
 
     <script src="~/lib/layui-admin/layui/layui.js"></script>
-    <script src="~/js/admin-ui.js"></script>
     <script>
-        layui.use(['table', 'form', 'layer'], function () {
+        layui.config({
+            base: '/lib/layui-admin/'
+        }).use(['index', 'table', 'form', 'layer'], function () {
             var $ = layui.$;
             var table = layui.table;
+            var layer = layui.layer;
+            var admin = layui.admin;
             var form = layui.form;
 
             var canManage = @((canManage ? "true" : "false"));
+            function escapeHtml(value) {
+                return String(value === null || value === undefined ? '' : value)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
             var urls = {
                 list: '@Url.Action("GetList", "ClaimTypes", area)',
                 create: '@Url.Action("Create", "ClaimTypes", area)',
@@ -106,17 +118,18 @@
                 method: 'get',
                 toolbar: '#claimTypeToolbar',
                 defaultToolbar: ['filter'],
-                height: 'full-' + AdminUI.fullHeightGap($('#claimTypeTable')),
+                // layui 的 'full-N' 表示「视口高度 - N」，N 取表格顶部到视口顶部的距离加底部留白 45
+                height: 'full-' + (Math.ceil($('#claimTypeTable').offset().top) + 45),
                 page: true,
                 limit: 10,
                 limits: [10, 20, 50, 100],
                 cellMinWidth: 90,
                 text: { none: '暂无数据' },
                 cols: [[
-                    { field: 'name', title: '名称', width: 220, templet: function (d) { return AdminUI.escapeHtml(d.name); } },
-                    { field: 'valueType', title: '值类型', width: 110, align: 'center', templet: function (d) { return AdminUI.escapeHtml(d.valueType) || 'String'; } },
+                    { field: 'name', title: '名称', width: 220, templet: function (d) { return escapeHtml(d.name); } },
+                    { field: 'valueType', title: '值类型', width: 110, align: 'center', templet: function (d) { return escapeHtml(d.valueType) || 'String'; } },
                     { field: 'flags', title: '标记', width: 150, align: 'center', templet: '#claimTypeFlagsTpl' },
-                    { field: 'description', title: '描述', minWidth: 240, templet: function (d) { return AdminUI.escapeHtml(d.description) || '<span class="layui-word-aux">—</span>'; } },
+                    { field: 'description', title: '描述', minWidth: 240, templet: function (d) { return escapeHtml(d.description) || '<span class="layui-word-aux">—</span>'; } },
                     { title: '操作', width: 160, align: 'center', fixed: 'right', toolbar: '#claimTypeRowToolbar' }
                 ]]
             });
@@ -127,11 +140,35 @@
             });
 
             function openForm(title, url) {
-                AdminUI.openFormLayer({
-                    url: url,
+                layer.open({
+                    type: 2,
                     title: title,
+                    content: url,
                     area: ['560px', '520px'],
-                    onSaved: function () { tableIns.reload(); }
+                    shadeClose: false,
+                    btn: ['保存', '取消'],
+                    yes: function (index, layero) {
+                        window.dialogResult = false;
+
+                        // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
+                        var iframe = layero.find('iframe')[0];
+                        var submitBtn = iframe && iframe.contentWindow
+                            ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                            : null;
+
+                        if (submitBtn) {
+                            submitBtn.click();
+                        } else {
+                            layer.msg('表单尚未加载完成，请稍后重试', { offset: '15px', icon: 2 });
+                        }
+                    },
+                    end: function () {
+                        if (window.dialogResult === true) {
+                            window.dialogResult = false;
+
+                            tableIns.reload();
+                        }
+                    }
                 });
             }
 
@@ -146,8 +183,24 @@
                         return;
                     }
 
-                    AdminUI.confirm('确定删除声明类型「' + AdminUI.escapeHtml(data.name) + '」吗？该声明在用户/角色上的取值会一并清理。', function () {
-                        AdminUI.post(urls.remove, { id: data.id }, function () { tableIns.reload(); });
+                    layer.confirm('确定删除声明类型「' + escapeHtml(data.name) + '」吗？该声明在用户/角色上的取值会一并清理。', { icon: 3, title: '提示' }, function (index) {
+                        layer.close(index);
+                        var loading = layer.load(2, { shade: 0.1 });
+
+                        admin.req({
+                            url: urls.remove,
+                            type: 'POST',
+                            data: { id: data.id },
+                            traditional: true,
+                            done: function (res) {
+                                layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                                    tableIns.reload();
+                                });
+                            },
+                            complete: function () {
+                                layer.close(loading);
+                            }
+                        });
                     });
                 }
             });

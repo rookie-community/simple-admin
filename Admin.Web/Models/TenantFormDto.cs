@@ -5,10 +5,8 @@ namespace Admin.Web.Models;
 /// </summary>
 public class TenantFormDto
 {
-    /// <summary>为空表示新增。</summary>
+    /// <summary>为空表示新增（新增 / 编辑拆分为独立视图，此处仅作主键回传）。</summary>
     public Guid? Id { get; set; }
-
-    public bool IsEdit => Id.HasValue && Id.Value != Guid.Empty;
 
     public string Name { get; set; } = string.Empty;
 

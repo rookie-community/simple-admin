@@ -1,31 +1,31 @@
 using Admin.EntityFrameworkCore;
 using Admin.Localization;
-using Admin.Web.Identity;
-using Admin.Web.Theming;
 using Admin.MultiTenancy;
+using Admin.Web.Filters;
 using Admin.Web.HealthChecks;
+using Admin.Web.Identity;
 using Admin.Web.Menus;
+using Admin.Web.Theming;
 using Microsoft.AspNetCore.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi;
 using OpenIddict.Server.AspNetCore;
 using OpenIddict.Validation.AspNetCore;
 using Volo.Abp;
+using Volo.Abp.AspNetCore.MultiTenancy;
 using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.AspNetCore.Mvc.Libs;
 using Volo.Abp.AspNetCore.Mvc.Localization;
 using Volo.Abp.AspNetCore.Mvc.UI.Theme.Shared;
 using Volo.Abp.AspNetCore.Mvc.UI.Theming;
-using Volo.Abp.AspNetCore.MultiTenancy;
 using Volo.Abp.AspNetCore.Serilog;
-using Volo.Abp.MultiTenancy;
 using Volo.Abp.AspNetCore.SignalR;
 using Volo.Abp.Auditing;
 using Volo.Abp.Autofac;
 using Volo.Abp.Identity.AspNetCore;
 using Volo.Abp.Modularity;
+using Volo.Abp.MultiTenancy;
 using Volo.Abp.OpenIddict;
 using Volo.Abp.PermissionManagement;
 using Volo.Abp.Security.Claims;
@@ -123,6 +123,13 @@ namespace Admin.Web
                 context.Services.AddRazorPages()
                     .AddRazorRuntimeCompilation();
             }
+
+            // 全局异常过滤器：仅处理 Admin 区域控制器（过滤器内部按 area 过滤），
+            // 追加在 ABP 全局过滤器之后，保证登记顺序上最靠近 Action。
+            Configure<MvcOptions>(options =>
+            {
+                options.Filters.Add<AdminExceptionFilter>();
+            });
 
             ConfigureUrls(configuration);
             ConfigureHealthChecks(context);

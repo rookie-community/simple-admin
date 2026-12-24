@@ -91,17 +91,32 @@
     </div>
 
     <script src="~/lib/layui-admin/layui/layui.js"></script>
-    <script src="~/js/admin-ui.js"></script>
     <script>
-        layui.use(['layer'], function () {
+        layui.config({
+            base: '/lib/layui-admin/'
+        }).use(['index', 'layer'], function () {
             var $ = layui.$;
             var layer = layui.layer;
+            var admin = layui.admin;
 
             $('#btnSetup').on('click', function () {
-                AdminUI.post('@Url.Action("SetupTwoFactorKey", "MyProfile", area)', {}, function (result) {
-                    $('#setupPanel').removeClass('layui-hide');
-                    $('#tfSharedKey').val(result.data.sharedKey);
-                    $('#tfOtpauth').text(result.data.otpauthUri);
+                var loading = layer.load(2, { shade: 0.1 });
+
+                admin.req({
+                    url: '@Url.Action("SetupTwoFactorKey", "MyProfile", area)',
+                    type: 'POST',
+                    data: {},
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                            $('#setupPanel').removeClass('layui-hide');
+                            $('#tfSharedKey').val(res.data.sharedKey);
+                            $('#tfOtpauth').text(res.data.otpauthUri);
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
+                    }
                 });
             });
 
@@ -111,12 +126,25 @@
                     layer.msg('请输入动态码', { icon: 2 });
                     return;
                 }
-                AdminUI.post('@Url.Action("EnableTwoFactor", "MyProfile", area)', { code: code }, function (result) {
-                    var codes = (result.data.recoveryCodes || []).join('\n');
-                    $('#setupPanel').addClass('layui-hide');
-                    $('#recoveryPanel').removeClass('layui-hide');
-                    $('#tfRecoveryCodes').html($('<div/>').text(codes).html().replace(/\n/g, '<br/>'));
-                    layer.msg('两步验证已启用，请保存恢复码', { icon: 1, time: 3000 });
+                var loading = layer.load(2, { shade: 0.1 });
+
+                admin.req({
+                    url: '@Url.Action("EnableTwoFactor", "MyProfile", area)',
+                    type: 'POST',
+                    data: { code: code },
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                            var codes = (res.data.recoveryCodes || []).join('\n');
+                            $('#setupPanel').addClass('layui-hide');
+                            $('#recoveryPanel').removeClass('layui-hide');
+                            $('#tfRecoveryCodes').html($('<div/>').text(codes).html().replace(/\n/g, '<br/>'));
+                            layer.msg('两步验证已启用，请保存恢复码', { icon: 1, time: 3000 });
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
+                    }
                 });
             });
 
@@ -128,8 +156,21 @@
                 }
                 layer.confirm('确定关闭两步验证？关闭后登录仅凭密码。', { icon: 3, title: '提示' }, function (index) {
                     layer.close(index);
-                    AdminUI.post('@Url.Action("DisableTwoFactor", "MyProfile", area)', { password: password }, function () {
-                        location.reload();
+                    var loading = layer.load(2, { shade: 0.1 });
+
+                    admin.req({
+                        url: '@Url.Action("DisableTwoFactor", "MyProfile", area)',
+                        type: 'POST',
+                        data: { password: password },
+                        traditional: true,
+                        done: function (res) {
+                            layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                                location.reload();
+                            });
+                        },
+                        complete: function () {
+                            layer.close(loading);
+                        }
                     });
                 });
             });

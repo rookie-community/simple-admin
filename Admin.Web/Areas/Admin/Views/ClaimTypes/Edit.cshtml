@@ -1,38 +1,23 @@
 @model Admin.Web.Models.ClaimTypeFormDto
 @{
-    var isEdit = Model.Id.HasValue;
-
-    ViewData["Title"] = isEdit ? "编辑声明类型" : "新增声明类型";
+    ViewData["Title"] = "编辑声明类型";
     Layout = "_AdminFormLayout";
 }
 
-@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置，本页只保留一个隐藏的提交按钮 *@
+@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置 *@
 <form id="claimTypeForm" class="layui-form" method="post"
-      action="@(isEdit ? Url.Action("Update", "ClaimTypes", new { area = "Admin" }) : Url.Action("Create", "ClaimTypes", new { area = "Admin" }))">
+      action="@Url.Action("Update", "ClaimTypes", new { area = "Admin" })">
 
-    @if (isEdit)
-    {
-        <input type="hidden" name="Id" value="@Model.Id" />
-        <input type="hidden" name="ConcurrencyStamp" value="@Model.ConcurrencyStamp" />
-    }
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="ConcurrencyStamp" value="@Model.ConcurrencyStamp" />
 
     <div class="layui-form-item">
         <label class="layui-form-label"><span class="layui-font-red">*</span>声明名称</label>
         <div class="layui-input-block">
-            @if (isEdit)
-            {
-                @* 名称是声明值匹配键：编辑态只读，改名等于换了一个声明 *@
-                <input type="text" value="@Model.Name" class="layui-input layui-disabled" readonly />
-                <input type="hidden" name="Name" value="@Model.Name" />
-                <div class="layui-word-aux layui-font-12">声明名称不支持修改</div>
-            }
-            else
-            {
-                <input type="text" name="Name" value="@Model.Name" class="layui-input" autocomplete="off"
-                       placeholder="如：Department、EmployeeId" lay-verify="required|claimTypeName" lay-verType="tips"
-                       lay-reqtext="请填写声明名称" />
-                <div class="layui-word-aux layui-font-12">创建后名称不可修改</div>
-            }
+            @* 名称是声明值匹配键：编辑态只读，改名等于换了一个声明 *@
+            <input type="text" value="@Model.Name" class="layui-input layui-disabled" readonly />
+            <input type="hidden" name="Name" value="@Model.Name" />
+            <div class="layui-word-aux layui-font-12">声明名称不支持修改</div>
         </div>
     </div>
 
@@ -98,7 +83,7 @@
         </div>
     </div>
 
-    @if (isEdit && Model.IsStatic)
+    @if (Model.IsStatic)
     {
         <div class="layui-form-item">
             <div class="layui-input-block">
@@ -115,17 +100,41 @@
 
 @section Scripts {
     <script>
-        // 规则与服务端输入模型（ClaimTypeSaveInput）保持一致
-        layui.use(['form'], function () {
-            layui.form.verify({
-                claimTypeName: function (value) {
-                    if (value.length > 256) {
-                        return '声明名称长度不能超过 256 个字符';
+        // 校验与 AJAX 提交都在本页完成，弹层的「保存 / 取消」按钮由父页面（列表页）配置
+        layui.config({
+            base: '/lib/layui-admin/'
+        }).use(['index', 'form', 'layer'], function () {
+            var $ = layui.$;
+            var form = layui.form;
+            var layer = layui.layer;
+            var admin = layui.admin;
+
+            // 父页面点「保存」时触发表单内隐藏的提交按钮，校验与 AJAX 提交都在本页完成
+            form.on('submit(claimTypeFormSubmit)', function () {
+                var loading = layer.load(2, { shade: 0.1 });
+
+                admin.req({
+                    url: $('#claimTypeForm').attr('action'),
+                    type: 'POST',
+                    data: $('#claimTypeForm').serialize(),
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                            // 标记操作成功，由父页面在弹层关闭时刷新表格
+                            parent.dialogResult = true;
+
+                            var parentLayer = parent.layer;
+                            var index = parentLayer.getFrameIndex(window.name);
+
+                            parentLayer.close(index);
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
                     }
-                    if (!/^[A-Za-z0-9._\-]+$/.test(value)) {
-                        return '声明名称仅允许字母、数字与 . _ - 字符';
-                    }
-                }
+                });
+
+                return false;
             });
         });
     </script>

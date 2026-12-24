@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-
 namespace Admin.Web.Models;
 
 /// <summary>定时任务列表页视图模型。</summary>
@@ -38,8 +35,6 @@ public class JobFormDto
     public string? CronExpression { get; set; }
 
     public string? Description { get; set; }
-
-    public bool IsEdit => !string.IsNullOrWhiteSpace(Name);
 
     /// <summary>可选作业类型（新增时才有意义）。</summary>
     public List<JobTypeOptionDto> JobTypes { get; set; } = new();

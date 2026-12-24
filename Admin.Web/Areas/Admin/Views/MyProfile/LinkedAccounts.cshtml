@@ -84,17 +84,33 @@
     </div>
 
     <script src="~/lib/layui-admin/layui/layui.js"></script>
-    <script src="~/js/admin-ui.js"></script>
     <script>
-        layui.use(['layer'], function () {
+        layui.config({
+            base: '/lib/layui-admin/'
+        }).use(['index', 'layer'], function () {
             var $ = layui.$;
             var layer = layui.layer;
+            var admin = layui.admin;
 
             $(document).on('click', '[data-userid]', function () {
                 var userId = $(this).data('userid');
-                AdminUI.confirm('确定解除该账户的关联？', function () {
-                    AdminUI.post('@Url.Action("Unlink", "MyProfile", area)', { targetUserId: userId }, function () {
-                        location.reload();
+                layer.confirm('确定解除该账户的关联？', { icon: 3, title: '提示' }, function (index) {
+                    layer.close(index);
+                    var loading = layer.load(2, { shade: 0.1 });
+
+                    admin.req({
+                        url: '@Url.Action("Unlink", "MyProfile", area)',
+                        type: 'POST',
+                        data: { targetUserId: userId },
+                        traditional: true,
+                        done: function (res) {
+                            layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                                location.reload();
+                            });
+                        },
+                        complete: function () {
+                            layer.close(loading);
+                        }
                     });
                 });
             });

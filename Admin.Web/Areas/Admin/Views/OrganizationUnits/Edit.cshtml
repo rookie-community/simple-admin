@@ -1,8 +1,6 @@
 @model Admin.Web.Models.OrganizationUnitFormDto
 @{
-    var isEdit = Model.IsEdit;
-
-    ViewData["Title"] = isEdit ? "编辑机构" : "新增机构";
+    ViewData["Title"] = "编辑机构";
     Layout = "_AdminFormLayout";
 
     // 上级机构用 xm-select 的下拉树单选渲染，这里把机构树转成它需要的 { name, value, children } 结构
@@ -43,14 +41,11 @@
 
     var parentTreeJson = System.Text.Json.JsonSerializer.Serialize(parentTree);
 }
-@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置，本页只保留一个隐藏的提交按钮 *@
+@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置 *@
 <form id="organizationUnitForm" class="layui-form" method="post"
-      action="@(isEdit ? Url.Action("Update", "OrganizationUnits", new { area = "Admin" }) : Url.Action("Create", "OrganizationUnits", new { area = "Admin" }))">
+      action="@Url.Action("Update", "OrganizationUnits", new { area = "Admin" })">
 
-    @if (isEdit)
-    {
-        <input type="hidden" name="Id" value="@Model.Id" />
-    }
+    <input type="hidden" name="Id" value="@Model.Id" />
 
     <div class="layui-form-item">
         <label class="layui-form-label"><span class="layui-font-red">*</span>机构名称</label>
@@ -71,14 +66,11 @@
         </div>
     </div>
 
-    @if (isEdit)
-    {
-        <div class="layui-form-item">
-            <div class="layui-input-block">
-                <div class="layui-word-aux layui-font-12">把上级改到自身或其下级机构下会被服务端拒绝。</div>
-            </div>
+    <div class="layui-form-item">
+        <div class="layui-input-block">
+            <div class="layui-word-aux layui-font-12">把上级改到自身或其下级机构下会被服务端拒绝。</div>
         </div>
-    }
+    </div>
 
     @* 隐藏提交按钮：父页面点「保存」时触发，先跑本页校验再抛出 submit 事件 *@
     <div class="layui-form-item layui-hide">
@@ -155,14 +147,50 @@
             });
         })();
 
-        // 规则与服务端输入模型（OrganizationUnitSaveInput）保持一致
-        layui.use(['form'], function () {
-            layui.form.verify({
+        // 校验与 AJAX 提交都在本页完成，弹层的「保存 / 取消」按钮由父页面（列表页）配置
+        layui.config({
+            base: '/lib/layui-admin/'
+        }).use(['index', 'form', 'layer'], function () {
+            var $ = layui.$;
+            var form = layui.form;
+            var layer = layui.layer;
+            var admin = layui.admin;
+
+            // 规则与服务端输入模型（OrganizationUnitSaveInput）保持一致
+            form.verify({
                 displayName: function (value) {
                     if (value.length > 128) {
                         return '机构名称长度不能超过 128 个字符';
                     }
                 }
+            });
+
+            // 父页面点「保存」时触发表单内隐藏的提交按钮，校验与 AJAX 提交都在本页完成
+            form.on('submit(organizationUnitFormSubmit)', function () {
+                var loading = layer.load(2, { shade: 0.1 });
+
+                admin.req({
+                    url: $('#organizationUnitForm').attr('action'),
+                    type: 'POST',
+                    data: $('#organizationUnitForm').serialize(),
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                            // 标记操作成功，由父页面在弹层关闭时刷新表格
+                            parent.dialogResult = true;
+
+                            var parentLayer = parent.layer;
+                            var index = parentLayer.getFrameIndex(window.name);
+
+                            parentLayer.close(index);
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
+                    }
+                });
+
+                return false;
             });
         });
     </script>

@@ -1,6 +1,6 @@
 @model string
 @{
-    // 表单页 / 列表页渲染失败时的友好提示页（由控制器基类的 ExecuteViewAsync 返回）
+    // 表单页 / 列表页渲染失败时的友好提示页（由 AdminExceptionFilter 或控制器 ErrorPage() 返回）
     ViewData["Title"] = "操作未完成";
     Layout = "_AdminFormLayout";
 }

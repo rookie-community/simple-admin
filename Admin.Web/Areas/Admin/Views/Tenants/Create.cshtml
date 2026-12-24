@@ -1,0 +1,85 @@
+@model Admin.Web.Models.TenantFormDto
+@{
+    ViewData["Title"] = "新增租户";
+    Layout = "_AdminFormLayout";
+}
+
+@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置 *@
+<form id="tenantForm" class="layui-form" method="post"
+      action="@Url.Action("Create", "Tenants", new { area = "Admin" })">
+
+    <div class="layui-form-item">
+        <label class="layui-form-label"><span class="layui-font-red">*</span>租户名称</label>
+        <div class="layui-input-block">
+            <input type="text" name="Name" value="@Model.Name" class="layui-input" autocomplete="off"
+                   placeholder="如：Contoso、Acme" lay-verify="required|tenantName" lay-verType="tips"
+                   lay-reqtext="请填写租户名称" />
+            <div class="layui-word-aux layui-font-12">名称用于识别租户，长度不超过 64 个字符</div>
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">管理员</label>
+        <div class="layui-input-block">
+            <div class="layui-word-aux" style="padding-top: 8px;">
+                新建租户会同步创建默认管理员：<strong>admin@abp.io</strong>（首次登录后请尽快修改口令）
+            </div>
+        </div>
+    </div>
+
+    @* 隐藏提交按钮：父页面点「保存」时触发，先跑本页校验再抛出 submit 事件 *@
+    <div class="layui-form-item layui-hide">
+        <button type="button" class="layui-btn" lay-submit lay-filter="tenantFormSubmit" id="tenantFormSubmit">提交</button>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        // 校验与 AJAX 提交都在本页完成，弹层的「保存 / 取消」按钮由父页面（列表页）配置
+        layui.config({
+            base: '/lib/layui-admin/'
+        }).use(['index', 'form', 'layer'], function () {
+            var $ = layui.$;
+            var form = layui.form;
+            var layer = layui.layer;
+            var admin = layui.admin;
+
+            // 规则与服务端输入模型（TenantSaveInput）保持一致
+            form.verify({
+                tenantName: function (value) {
+                    if (value.length > 64) {
+                        return '租户名称长度不能超过 64 个字符';
+                    }
+                }
+            });
+
+            // 父页面点「保存」时触发表单内隐藏的提交按钮，校验与 AJAX 提交都在本页完成
+            form.on('submit(tenantFormSubmit)', function () {
+                var loading = layer.load(2, { shade: 0.1 });
+
+                admin.req({
+                    url: $('#tenantForm').attr('action'),
+                    type: 'POST',
+                    data: $('#tenantForm').serialize(),
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                            // 标记操作成功，由父页面在弹层关闭时刷新表格
+                            parent.dialogResult = true;
+
+                            var parentLayer = parent.layer;
+                            var index = parentLayer.getFrameIndex(window.name);
+
+                            parentLayer.close(index);
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
+                    }
+                });
+
+                return false;
+            });
+        });
+    </script>
+}
