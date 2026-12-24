@@ -26,7 +26,7 @@ namespace Admin.Test;
 /// 通过 <see cref="AbpDbContextOptions.Configure"/> 把连接字符串指向本次运行唯一的库名，
 /// 实现跨运行隔离与可重复执行。
 /// </summary>
-[DependsOn(
+[Volo.Abp.Modularity.DependsOn(
     typeof(AdminApplicationModule),
     typeof(AdminEntityFrameworkCoreModule),
     typeof(AbpTestBaseModule),
