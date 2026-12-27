@@ -132,6 +132,9 @@
             <div class="layui-card" style="margin-top:15px;">
                 <div class="layui-card-header">安全与关联</div>
                 <div class="layui-card-body">
+                    <button type="button" class="layui-btn layui-btn-normal" id="btnSecurity">
+                        <i class="layui-icon layui-icon-vercode"></i> 安全中心
+                    </button>
                     <button type="button" class="layui-btn layui-btn-primary" id="btnTwoFactor">
                         <i class="layui-icon layui-icon-vercode"></i> 两步验证
                     </button>
@@ -208,6 +211,20 @@
                     }
                 });
                 return false;
+            });
+
+            layui.$('#btnSecurity').on('click', function () {
+                layer.open({
+                    type: 2,
+                    title: '安全中心',
+                    content: '@Url.Action("Security", "MyProfile", new { area = "Admin" })',
+                    area: ['1080px', '720px'],
+                    shadeClose: true,
+                    btn: ['关闭'],
+                    yes: function (index) {
+                        layer.close(index);
+                    }
+                });
             });
 
             layui.$('#btnTwoFactor').on('click', function () {

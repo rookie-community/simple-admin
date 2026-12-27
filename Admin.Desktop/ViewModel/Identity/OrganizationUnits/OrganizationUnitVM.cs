@@ -1,5 +1,7 @@
-﻿using Admin.Desktop.View.Identity.OrganizationUnits;
+﻿using Admin.Desktop.Tools;
+using Admin.Desktop.View.Identity.OrganizationUnits;
 using Admin.OrganizationUnits;
+using Admin.Permissions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HandyControl.Controls;
@@ -56,10 +58,28 @@ namespace Admin.Desktop.ViewModel.Identity.OrganizationUnits
 
         public OrganizationUnitView Owner { get; private set; } = null!;
 
+        /// <summary>按钮键名 -> 权限编码 的映射，键名需与 OrganizationUnitView 中 Visibility="{Binding BtnPerms[键名]}" 一致。</summary>
+        private static readonly Dictionary<string, string> BtnPermissionMap = new()
+        {
+            { "AddRoot", AdminPermissions.OrganizationUnitActions.Create },
+            { "AddChild", AdminPermissions.OrganizationUnitActions.Create },
+            { "Edit", AdminPermissions.OrganizationUnitActions.Update },
+            { "Delete", AdminPermissions.OrganizationUnitActions.Delete },
+            { "AddMember", AdminPermissions.OrganizationUnitActions.ManageMembers },
+            { "DeleteMember", AdminPermissions.OrganizationUnitActions.ManageMembers },
+            { "AddRole", AdminPermissions.OrganizationUnitActions.ManageMembers },
+            { "DeleteRole", AdminPermissions.OrganizationUnitActions.ManageMembers },
+        };
+
+        /// <summary>按钮可见性字典（XAML 中 Visibility="{Binding BtnPerms[键名]}"）。</summary>
+        [ObservableProperty]
+        public partial Dictionary<string, Visibility> BtnPerms { get; set; } = new();
+
         public OrganizationUnitVM(IOrganizationUnitAppService organizationUnitAppService, ILogger<OrganizationUnitVM> logger)
         {
             this._organizationUnitAppService = organizationUnitAppService;
             _logger = logger;
+            BtnPerms = ButtonPermissionBuilder.Build(BtnPermissionMap);
         }
 
         internal async Task InitialAsync(OrganizationUnitView owner)

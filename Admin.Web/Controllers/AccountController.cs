@@ -1,9 +1,14 @@
+using Admin.Security;
 using Admin.Web.Identity;
 using Admin.Web.Models;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
+using Volo.Abp;
+using Volo.Abp.Account.Settings;
+using Volo.Abp.Identity.Settings;
 using Volo.Abp.AspNetCore.MultiTenancy;
 using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.Emailing;
@@ -11,6 +16,7 @@ using Volo.Abp.Guids;
 using Volo.Abp.Identity;
 using Volo.Abp.Identity.AspNetCore;
 using Volo.Abp.MultiTenancy;
+using Volo.Abp.Settings;
 using IdentityUser = Volo.Abp.Identity.IdentityUser;
 using SignInResult = Microsoft.AspNetCore.Identity.SignInResult;
 
@@ -36,6 +42,9 @@ public class AccountController : AbpController
     private readonly IEmailSender _emailSender;
     private readonly WebIdentitySessionService _webSessionService;
     private readonly IConfiguration _configuration;
+    private readonly ISettingProvider _settingProvider;
+    private readonly IAdminProfileSecurityAppService _profileSecurityAppService;
+    private readonly IOptions<ExternalProvidersOptions> _externalProvidersOptions;
     private readonly string _tenantCookieName;
 
     public AccountController(
@@ -49,6 +58,9 @@ public class AccountController : AbpController
         IEmailSender emailSender,
         WebIdentitySessionService webSessionService,
         IConfiguration configuration,
+        ISettingProvider settingProvider,
+        IAdminProfileSecurityAppService profileSecurityAppService,
+        IOptions<ExternalProvidersOptions> externalProvidersOptions,
         IOptions<AbpAspNetCoreMultiTenancyOptions> multiTenancyOptions)
     {
         _signInManager = signInManager;
@@ -61,11 +73,14 @@ public class AccountController : AbpController
         _emailSender = emailSender;
         _webSessionService = webSessionService;
         _configuration = configuration;
+        _settingProvider = settingProvider;
+        _profileSecurityAppService = profileSecurityAppService;
+        _externalProvidersOptions = externalProvidersOptions;
         _tenantCookieName = multiTenancyOptions.Value.TenantKey;
     }
 
     [HttpGet]
-    public IActionResult Login()
+    public async Task<IActionResult> Login(string? externalError = null)
     {
         if (User.Identity?.IsAuthenticated == true)
         {
@@ -75,7 +90,10 @@ public class AccountController : AbpController
         // 回显当前上下文的租户名（由 __tenant cookie / 查询串解析而来），宿主侧留空
         return View(new LoginViewModel
         {
-            Tenant = _currentTenant.Name
+            Tenant = _currentTenant.Name,
+            SelfRegistrationEnabled = await IsSettingEnabledAsync(AccountSettingNames.IsSelfRegistrationEnabled),
+            ExternalProviders = GetEnabledExternalProviders(),
+            ExternalError = externalError
         });
     }
 
@@ -106,6 +124,12 @@ public class AccountController : AbpController
 
         using (_currentTenant.Change(tenant?.Id, tenant?.Name))
         {
+            // ABP Account 内建开关：上下文（宿主 / 租户）禁用本地登录时直接拒绝
+            if (!await IsSettingEnabledAsync(AccountSettingNames.EnableLocalLogin))
+            {
+                return Json(new { success = false, message = "当前租户已禁用本地账号登录" });
+            }
+
             result = await _signInManager.PasswordSignInAsync(
                 model.UserNameOrEmailAddress,
                 model.Password,
@@ -151,7 +175,242 @@ public class AccountController : AbpController
             return Json(new { success = false, twoFactor = true, message = "请输入两步验证动态码" });
         }
 
+        if (result.IsNotAllowed)
+        {
+            // 开启了 RequireConfirmedEmail / RequireConfirmedPhoneNumber 但帐号尚未验证
+            using (_currentTenant.Change(tenant?.Id, tenant?.Name))
+            {
+                var unverified = await _userManager.FindByNameAsync(model.UserNameOrEmailAddress)
+                                 ?? await _userManager.FindByEmailAsync(model.UserNameOrEmailAddress);
+
+                if (unverified != null && !unverified.EmailConfirmed)
+                {
+                    return Json(new
+                    {
+                        success = false,
+                        needVerify = true,
+                        email = unverified.Email,
+                        message = "邮箱尚未验证，请先完成邮箱验证"
+                    });
+                }
+
+                if (unverified != null && !unverified.PhoneNumberConfirmed)
+                {
+                    return Json(new
+                    {
+                        success = false,
+                        needVerify = true,
+                        email = unverified.Email,
+                        message = "手机号尚未验证，请先完成手机号验证"
+                    });
+                }
+            }
+
+            return Json(new { success = false, message = "帐号尚未通过验证，暂不能登录" });
+        }
+
         return Json(new { success = false, message = "用户名或密码错误" });
+    }
+
+    /// <summary>第三方登录：跳转到外部提供程序（Google / Microsoft / Facebook）。</summary>
+    [HttpGet]
+    public IActionResult ExternalLogin(string provider, string? returnUrl = null, string? mode = null)
+    {
+        var normalized = ExternalProvidersOptions.NormalizeName(provider);
+        var enabled = GetEnabledExternalProviders();
+
+        if (!enabled.Any(x => string.Equals(x.Name, normalized, StringComparison.OrdinalIgnoreCase)))
+        {
+            return RedirectToAction(nameof(Login), new { externalError = "未启用该第三方登录方式" });
+        }
+
+        var redirectUrl = Url.Action(nameof(ExternalLoginCallback), "Account", new { returnUrl, mode });
+        var properties = _signInManager.ConfigureExternalAuthenticationProperties(normalized, redirectUrl);
+
+        return Challenge(properties, normalized);
+    }
+
+    /// <summary>第三方登录回调：已绑定时直接登录；个人中心 mode=link 时绑定到当前帐号。</summary>
+    [HttpGet]
+    public async Task<IActionResult> ExternalLoginCallback(string? returnUrl = null, string? mode = null, string? remoteError = null)
+    {
+        if (!string.IsNullOrEmpty(remoteError))
+        {
+            return RedirectToAction(nameof(Login), new { externalError = "第三方登录失败：" + remoteError });
+        }
+
+        var info = await _signInManager.GetExternalLoginInfoAsync();
+        if (info == null)
+        {
+            return RedirectToAction(nameof(Login), new { externalError = "第三方登录会话已超时，请重试" });
+        }
+
+        // 绑定模式：已登录用户在个人中心发起，把第三方帐号绑定到当前本地帐号
+        if (string.Equals(mode, "link", StringComparison.OrdinalIgnoreCase))
+        {
+            var current = await _userManager.GetUserAsync(User);
+            if (current == null)
+            {
+                return RedirectToAction(nameof(Login), new { externalError = "登录状态已失效，请重新登录后再绑定" });
+            }
+
+            var addResult = await _userManager.AddLoginAsync(current, info);
+            var message = addResult.Succeeded
+                ? $"已绑定第三方帐号：{info.ProviderDisplayName ?? info.LoginProvider}"
+                : "绑定失败：" + string.Join("；", addResult.Errors.Select(e => e.Description));
+
+            if (addResult.Succeeded)
+            {
+                await _identitySecurityLogManager.SaveAsync(new IdentitySecurityLogContext
+                {
+                    Identity = IdentitySecurityLogIdentityConsts.Identity,
+                    Action = "LinkExternalLogin",
+                    UserName = current.UserName
+                });
+            }
+
+            var target = !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl)
+                ? returnUrl
+                : Url.Action("LinkedAccounts", "MyProfile", new { area = "Admin" })!;
+
+            return Redirect(target + (target.Contains('?') ? "&" : "?") + "message=" + Uri.EscapeDataString(message));
+        }
+
+        var result = await _signInManager.ExternalLoginSignInAsync(
+            info.LoginProvider, info.ProviderKey, isPersistent: false, bypassTwoFactor: false);
+
+        if (result.Succeeded)
+        {
+            var user = await _userManager.FindByLoginAsync(info.LoginProvider, info.ProviderKey);
+
+            if (user != null)
+            {
+                TenantConfiguration? tenant = null;
+                if (user.TenantId.HasValue)
+                {
+                    tenant = await _tenantStore.FindAsync(user.TenantId.Value);
+                }
+
+                using (_currentTenant.Change(tenant?.Id, tenant?.Name))
+                {
+                    await CompleteLoginAsync(user);
+                    await _identitySecurityLogManager.SaveAsync(new IdentitySecurityLogContext
+                    {
+                        Identity = IdentitySecurityLogIdentityConsts.Identity,
+                        Action = "ExternalLogin",
+                        UserName = user.UserName
+                    });
+                }
+
+                WriteTenantCookie(tenant, tenant?.Name);
+
+                if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+                {
+                    return Redirect(returnUrl);
+                }
+
+                return Redirect("~/");
+            }
+        }
+
+        if (result.RequiresTwoFactor)
+        {
+            return RedirectToAction(nameof(TwoFactor));
+        }
+
+        if (result.IsLockedOut)
+        {
+            return RedirectToAction(nameof(Login), new { externalError = "帐号已被锁定，请稍后再试" });
+        }
+
+        return RedirectToAction(nameof(Login), new
+        {
+            externalError = "该第三方帐号尚未绑定本地帐号，请先用本地帐号登录，再到「个人中心 - 账户关联」中绑定"
+        });
+    }
+
+    /// <summary>邮箱验证页（未验证邮箱无法登录时进入，匿名可用）。</summary>
+    [HttpGet]
+    public IActionResult VerifyEmail(string? email = null)
+    {
+        return View(new VerifyEmailViewModel
+        {
+            Email = email ?? string.Empty,
+            Tenant = _currentTenant.Name
+        });
+    }
+
+    /// <summary>匿名发送邮箱验证码。</summary>
+    [HttpPost]
+    [IgnoreAntiforgeryToken]
+    public async Task<IActionResult> SendVerifyEmailCode(string email, string? tenant = null)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return Json(new { success = false, message = "请输入注册邮箱" });
+        }
+
+        try
+        {
+            TenantConfiguration? tenantConfig = null;
+            if (!string.IsNullOrWhiteSpace(tenant))
+            {
+                tenantConfig = await _tenantStore.FindAsync(tenant.Trim());
+                if (tenantConfig == null)
+                {
+                    return Json(new { success = false, message = $"租户 {tenant} 不存在" });
+                }
+            }
+
+            ConfirmCodeSentDto sent;
+            using (_currentTenant.Change(tenantConfig?.Id, tenantConfig?.Name))
+            {
+                sent = await _profileSecurityAppService.SendEmailConfirmCodeByEmailAsync(
+                    new SendEmailConfirmCodeByEmailInput { Email = email.Trim() });
+            }
+
+            return Json(new { success = true, message = $"验证码已发送至 {sent.Target}，30 分钟内有效" });
+        }
+        catch (Exception ex) when (ex is UserFriendlyException or Volo.Abp.Validation.AbpValidationException)
+        {
+            return Json(new { success = false, message = ex.Message });
+        }
+    }
+
+    /// <summary>匿名提交邮箱验证码完成验证。</summary>
+    [HttpPost]
+    [IgnoreAntiforgeryToken]
+    public async Task<IActionResult> VerifyEmail(string email, string code, string? tenant = null)
+    {
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(code))
+        {
+            return Json(new { success = false, message = "请输入邮箱和验证码" });
+        }
+
+        try
+        {
+            TenantConfiguration? tenantConfig = null;
+            if (!string.IsNullOrWhiteSpace(tenant))
+            {
+                tenantConfig = await _tenantStore.FindAsync(tenant.Trim());
+                if (tenantConfig == null)
+                {
+                    return Json(new { success = false, message = $"租户 {tenant} 不存在" });
+                }
+            }
+
+            using (_currentTenant.Change(tenantConfig?.Id, tenantConfig?.Name))
+            {
+                await _profileSecurityAppService.ConfirmEmailByEmailAsync(
+                    new ConfirmEmailByEmailInput { Email = email.Trim(), Code = code.Trim() });
+            }
+
+            return Json(new { success = true, message = "邮箱验证成功，请重新登录" });
+        }
+        catch (Exception ex) when (ex is UserFriendlyException or Volo.Abp.Validation.AbpValidationException)
+        {
+            return Json(new { success = false, message = ex.Message });
+        }
     }
 
     [HttpGet]
@@ -184,11 +443,17 @@ public class AccountController : AbpController
 
     /// <summary>注册页（A.2 自助线）。租户语义与登录一致：留空注册到宿主。</summary>
     [HttpGet]
-    public IActionResult Register()
+    public async Task<IActionResult> Register()
     {
         if (User.Identity?.IsAuthenticated == true)
         {
             return Redirect("~/");
+        }
+
+        // ABP Account 内建开关：当前上下文关闭自助注册时直接回登录页
+        if (!await IsSettingEnabledAsync(AccountSettingNames.IsSelfRegistrationEnabled))
+        {
+            return RedirectToAction("Login");
         }
 
         return View(new RegisterViewModel
@@ -225,9 +490,16 @@ public class AccountController : AbpController
         }
 
         IdentityUser created;
+        var needEmailVerify = false;
 
         using (_currentTenant.Change(tenant?.Id, tenant?.Name))
         {
+            // ABP Account 内建开关：目标租户（或宿主）关闭自助注册时拒绝注册
+            if (!await IsSettingEnabledAsync(AccountSettingNames.IsSelfRegistrationEnabled))
+            {
+                return Json(new { success = false, message = "当前租户未开放自助注册" });
+            }
+
             var userName = model.UserName.Trim();
             var email = model.Email.Trim();
 
@@ -251,6 +523,9 @@ public class AccountController : AbpController
                 return Json(new { success = false, message = errors });
             }
 
+            // 与 ABP AccountAppService.RegisterAsync 对齐：新用户分配所有 IsDefault 角色
+            await _userManager.AddDefaultRolesAsync(created);
+
             await _identitySecurityLogManager.SaveAsync(new IdentitySecurityLogContext
             {
                 Identity = IdentitySecurityLogIdentityConsts.Identity,
@@ -258,13 +533,47 @@ public class AccountController : AbpController
                 UserName = userName
             });
 
-            // 注册即登录，并清理动态声明缓存（与登录行为一致）
-            await _signInManager.PasswordSignInAsync(userName, model.Password, isPersistent: false, lockoutOnFailure: true);
-            await CompleteLoginAsync(created);
+            // 开启"登录必须验证邮箱"时：注册后自动发送邮箱验证码
+            if (await IsSettingEnabledAsync(IdentitySettingNames.SignIn.RequireConfirmedEmail))
+            {
+                needEmailVerify = true;
+                try
+                {
+                    await _profileSecurityAppService.SendEmailConfirmCodeByEmailAsync(
+                        new SendEmailConfirmCodeByEmailInput { Email = created.Email! });
+                }
+                catch (UserFriendlyException)
+                {
+                    // 验证码发送失败（如邮件服务未启用）不阻断注册，用户可稍后在验证页重发
+                }
+            }
+
+            // 注册即登录，并清理动态声明缓存（与登录行为一致）；
+            // 需要邮箱验证时 SignInManager 会返回 NotAllowed，不建立登录态
+            var registerSignIn = await _signInManager.PasswordSignInAsync(userName, model.Password, isPersistent: false, lockoutOnFailure: true);
+            if (registerSignIn.Succeeded)
+            {
+                await CompleteLoginAsync(created);
+            }
+            else if (registerSignIn.IsNotAllowed)
+            {
+                needEmailVerify = true;
+            }
         }
 
         // 与登录一致：把注册用的租户落成 cookie，后续请求由 CookieTenantResolver 解析
         WriteTenantCookie(tenant, tenantName);
+
+        if (needEmailVerify)
+        {
+            return Json(new
+            {
+                success = true,
+                needVerify = true,
+                email = created.Email,
+                message = "注册成功，请先完成邮箱验证"
+            });
+        }
 
         return Json(new { success = true });
     }
@@ -549,5 +858,35 @@ public class AccountController : AbpController
         {
             Response.Cookies.Delete(_tenantCookieName, new CookieOptions { Path = "/" });
         }
+    }
+
+    /// <summary>
+    /// 读取 ABP Account 模块的布尔设置（Abp.Account.EnableLocalLogin / IsSelfRegistrationEnabled）。
+    /// 通过 ISettingProvider 走完整回退链（当前租户 → 宿主 → 定义默认值）；
+    /// 未配置或值非法时按 ABP 默认值（true）处理。
+    /// </summary>
+    private async Task<bool> IsSettingEnabledAsync(string name)
+    {
+        var value = await _settingProvider.GetOrNullAsync(name);
+
+        return !bool.TryParse(value, out var enabled) || enabled;
+    }
+
+    /// <summary>读取并规范化已启用的第三方登录方式（去重）。</summary>
+    private List<ExternalProviderOption> GetEnabledExternalProviders()
+    {
+        return _externalProvidersOptions.Value.GetEnabledProviders()
+            .Select(x =>
+            {
+                var name = ExternalProvidersOptions.NormalizeName(x.Name);
+                return new ExternalProviderOption
+                {
+                    Name = name,
+                    DisplayName = string.IsNullOrWhiteSpace(x.DisplayName) ? name : x.DisplayName
+                };
+            })
+            .GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .ToList();
     }
 }

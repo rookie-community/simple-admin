@@ -1,0 +1,278 @@
+﻿<Window
+    x:Class="Admin.Desktop.View.Identity.Users.UserSecurityView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:hc="https://handyorg.github.io/handycontrol"
+    xmlns:local="clr-namespace:Admin.Desktop.View.Identity.Users"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:viewmodel="clr-namespace:Admin.Desktop.ViewModel.Identity.Users"
+    Title="用户安全"
+    Width="900"
+    Height="640"
+    d:DataContext="{d:DesignInstance Type=viewmodel:UserSecurityVM}"
+    hc:Dialog.Token="{Binding DialogContainerToken}"
+    Background="{DynamicResource RegionBrush}"
+    WindowStartupLocation="CenterScreen"
+    mc:Ignorable="d">
+    <hc:DialogContainer>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="50" />
+            </Grid.RowDefinitions>
+
+            <Border
+                Grid.Row="0"
+                Margin="10,10,10,0"
+                Padding="10,8"
+                Background="{DynamicResource RegionBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1"
+                CornerRadius="4">
+                <WrapPanel Orientation="Horizontal">
+                    <TextBlock Margin="0,0,20,0" VerticalAlignment="Center">
+                        <Run FontWeight="Bold" Text="{Binding Info.UserName}" />
+                    </TextBlock>
+                    <TextBlock Margin="0,0,20,0" VerticalAlignment="Center">
+                        <Run Text="邮箱：" />
+                        <Run Text="{Binding Info.Email, TargetNullValue=(未填写)}" />
+                        <Run Text="{Binding Info.EmailConfirmed, StringFormat=（已确认：{0}）}" />
+                    </TextBlock>
+                    <TextBlock Margin="0,0,20,0" VerticalAlignment="Center">
+                        <Run Text="手机：" />
+                        <Run Text="{Binding Info.PhoneNumber, TargetNullValue=(未填写)}" />
+                        <Run Text="{Binding Info.PhoneNumberConfirmed, StringFormat=（已确认：{0}）}" />
+                    </TextBlock>
+                    <TextBlock Margin="0,0,20,0" VerticalAlignment="Center">
+                        <Run Text="两步验证：" />
+                        <Run Text="{Binding Info.TwoFactorEnabled}" />
+                    </TextBlock>
+                    <TextBlock VerticalAlignment="Center">
+                        <Run Text="登录失败次数：" />
+                        <Run Text="{Binding Info.AccessFailedCount}" />
+                    </TextBlock>
+                </WrapPanel>
+            </Border>
+
+            <TabControl Grid.Row="1" Margin="10,8,10,0" TabStripPlacement="Top">
+                <TabItem Header="账号安全">
+                    <hc:UniformSpacingPanel
+                        Margin="10"
+                        Orientation="Vertical"
+                        Spacing="12">
+                        <TextBlock>
+                            <Run Text="锁定状态：" />
+                            <Run FontWeight="Bold" Text="{Binding LockoutStatusText}" />
+                        </TextBlock>
+                        <TextBlock>
+                            <Run Text="锁定结束时间：" />
+                            <Run Text="{Binding Info.LockoutEnd, TargetNullValue=无}" />
+                        </TextBlock>
+                        <TextBlock>
+                            <Run Text="是否允许锁定（LockoutEnabled）：" />
+                            <Run Text="{Binding Info.LockoutEnabled}" />
+                        </TextBlock>
+                        <TextBlock>
+                            <Run Text="是否设置了本地密码：" />
+                            <Run Text="{Binding Info.HasPassword}" />
+                        </TextBlock>
+                        <TextBlock TextWrapping="Wrap">
+                            <Run Text="重置两步验证会关闭两步验证，并作废旧认证器密钥与恢复码（重新设置时会生成新密钥）；用户下次需重新绑定。" />
+                        </TextBlock>
+                        <hc:UniformSpacingPanel Spacing="10">
+                            <Button
+                                Command="{Binding UnlockCommand}"
+                                Content="解除锁定" />
+                            <Button
+                                Command="{Binding ResetTwoFactorCommand}"
+                                Content="重置两步验证"
+                                Style="{StaticResource ButtonDanger}" />
+                        </hc:UniformSpacingPanel>
+                    </hc:UniformSpacingPanel>
+                </TabItem>
+
+                <TabItem Header="外部登录">
+                    <Grid Margin="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <DataGrid
+                            Grid.Row="0"
+                            AutoGenerateColumns="False"
+                            CanUserAddRows="False"
+                            HeadersVisibility="Column"
+                            IsReadOnly="True"
+                            ItemsSource="{Binding Logins}"
+                            Style="{StaticResource DataGrid.Small}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Binding="{Binding ProviderDisplayName}" Header="提供程序" />
+                                <DataGridTextColumn Binding="{Binding LoginProvider}" Header="登录标识" />
+                                <DataGridTextColumn Binding="{Binding ProviderKey}" Header="外部唯一键" Width="*" />
+                                <DataGridTemplateColumn Width="90" Header="操作">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button
+                                                Command="{Binding DataContext.RemoveLoginCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}"
+                                                Content="解绑"
+                                                Style="{StaticResource ButtonDanger.Small}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock
+                            Grid.Row="1"
+                            Margin="0,8,0,0"
+                            Foreground="Gray"
+                            Text="解绑后该第三方帐号将无法再登录此用户（需用户本人使用密码或其他方式登录）。" />
+                    </Grid>
+                </TabItem>
+
+                <TabItem Header="自定义声明">
+                    <Grid Margin="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <DataGrid
+                            Grid.Row="0"
+                            AutoGenerateColumns="False"
+                            CanUserAddRows="False"
+                            HeadersVisibility="Column"
+                            ItemsSource="{Binding Claims}"
+                            Style="{StaticResource DataGrid.Small}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn
+                                    Width="220"
+                                    Binding="{Binding Type, UpdateSourceTrigger=PropertyChanged}"
+                                    Header="声明类型（Type）" />
+                                <DataGridTextColumn
+                                    Width="*"
+                                    Binding="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                                    Header="声明值（Value）" />
+                                <DataGridTemplateColumn Width="90" Header="操作">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button
+                                                Command="{Binding DataContext.RemoveClaimCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}"
+                                                Content="删除"
+                                                Style="{StaticResource ButtonDanger.Small}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <hc:UniformSpacingPanel
+                            Grid.Row="1"
+                            Margin="0,8,0,0"
+                            Spacing="10">
+                            <Button
+                                hc:IconElement.Geometry="{StaticResource AddGeometry}"
+                                Command="{Binding AddClaimCommand}"
+                                Content="添加声明" />
+                            <Button
+                                hc:IconElement.Geometry="{StaticResource SaveGeometry}"
+                                Command="{Binding SaveClaimsCommand}"
+                                Content="保存声明"
+                                Style="{StaticResource ButtonPrimary}" />
+                        </hc:UniformSpacingPanel>
+                    </Grid>
+                </TabItem>
+
+                <TabItem Header="登录会话">
+                    <Grid Margin="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <DataGrid
+                            Grid.Row="0"
+                            AutoGenerateColumns="False"
+                            CanUserAddRows="False"
+                            HeadersVisibility="Column"
+                            IsReadOnly="True"
+                            ItemsSource="{Binding Sessions}"
+                            Style="{StaticResource DataGrid.Small}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Binding="{Binding Device}" Header="设备" />
+                                <DataGridTextColumn Binding="{Binding ClientId}" Header="客户端" />
+                                <DataGridTextColumn Binding="{Binding IpAddresses}" Header="IP" />
+                                <DataGridTextColumn Binding="{Binding SignedIn, StringFormat={}{0:yyyy/MM/dd HH:mm:ss}}" Header="登录时间" />
+                                <DataGridTextColumn Binding="{Binding LastAccessed, StringFormat={}{0:yyyy/MM/dd HH:mm:ss}}" Header="最后访问" />
+                                <DataGridTemplateColumn Width="90" Header="操作">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button
+                                                Command="{Binding DataContext.RevokeSessionCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}"
+                                                Content="注销"
+                                                Style="{StaticResource ButtonDanger.Small}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <hc:UniformSpacingPanel
+                            Grid.Row="1"
+                            Margin="0,8,0,0"
+                            Spacing="10">
+                            <Button
+                                hc:IconElement.Geometry="{StaticResource DeleteFillCircleGeometry}"
+                                Command="{Binding RevokeAllSessionsCommand}"
+                                Content="注销全部会话"
+                                Style="{StaticResource ButtonDanger}" />
+                        </hc:UniformSpacingPanel>
+                    </Grid>
+                </TabItem>
+
+                <TabItem Header="组织单元">
+                    <Grid Margin="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <hc:ScrollViewer Grid.Row="0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding OrganizationUnits}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}">
+                                            <TextBlock>
+                                                <Run Text="{Binding DisplayName}" />
+                                                <Run Foreground="Gray" Text="{Binding Code}" />
+                                            </TextBlock>
+                                        </CheckBox>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </hc:ScrollViewer>
+                        <hc:UniformSpacingPanel
+                            Grid.Row="1"
+                            Margin="0,8,0,0"
+                            Spacing="10">
+                            <Button
+                                hc:IconElement.Geometry="{StaticResource SaveGeometry}"
+                                Command="{Binding SaveOrganizationUnitsCommand}"
+                                Content="保存组织单元"
+                                Style="{StaticResource ButtonPrimary}" />
+                        </hc:UniformSpacingPanel>
+                    </Grid>
+                </TabItem>
+            </TabControl>
+
+            <Button
+                Grid.Row="2"
+                Margin="0,0,20,0"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                hc:IconElement.Geometry="{StaticResource CloseGeometry}"
+                Command="{Binding CloseCommand}"
+                Content="{x:Static hc:Lang.Cancel}"
+                Style="{StaticResource ButtonDefault}" />
+        </Grid>
+    </hc:DialogContainer>
+</Window>

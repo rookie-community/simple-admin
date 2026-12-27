@@ -1,8 +1,13 @@
+@model Admin.Web.Models.OrganizationUnitIndexViewModel
 @{
     ViewData["Title"] = "组织架构";
     Layout = null;
 
     var area = new { area = "Admin" };
+    var canCreate = Model.CanCreate;
+    var canUpdate = Model.CanUpdate;
+    var canDelete = Model.CanDelete;
+    var canManageMembers = Model.CanManageMembers;
 }
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -41,15 +46,24 @@
                 <div class="layui-card-body">
                     @* 操作按钮作用在树上当前选中的节点，放在检索条与机构树之间 *@
                     <div class="admin-org-toolbar">
-                        <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" data-org="add" title="新增机构">
-                            <i class="layui-icon layui-icon-add-1"></i>
-                        </button>
-                        <button type="button" class="layui-btn layui-btn-sm layui-btn-warm" data-org="edit" title="编辑选中机构">
-                            <i class="layui-icon layui-icon-edit"></i>
-                        </button>
-                        <button type="button" class="layui-btn layui-btn-sm layui-btn-danger" data-org="delete" title="删除选中机构">
-                            <i class="layui-icon layui-icon-delete"></i>
-                        </button>
+                        @if (canCreate)
+                        {
+                            <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" data-org="add" title="新增机构">
+                                <i class="layui-icon layui-icon-add-1"></i>
+                            </button>
+                        }
+                        @if (canUpdate)
+                        {
+                            <button type="button" class="layui-btn layui-btn-sm layui-btn-warm" data-org="edit" title="编辑选中机构">
+                                <i class="layui-icon layui-icon-edit"></i>
+                            </button>
+                        }
+                        @if (canDelete)
+                        {
+                            <button type="button" class="layui-btn layui-btn-sm layui-btn-danger" data-org="delete" title="删除选中机构">
+                                <i class="layui-icon layui-icon-delete"></i>
+                            </button>
+                        }
                     </div>
                     <div id="orgTree" class="admin-org-tree"></div>
                 </div>
@@ -129,12 +143,15 @@
     @* 两张表共用同一个工具条模板，data-right 由事件委托统一处理 *@
     <script type="text/html" id="orgTableToolbar">
         <div class="layui-btn-container">
-            <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" data-right="add">
-                <i class="layui-icon layui-icon-add-1"></i> 添加
-            </button>
-            <button type="button" class="layui-btn layui-btn-sm layui-btn-danger" data-right="remove">
-                <i class="layui-icon layui-icon-delete"></i> 移除
-            </button>
+            @if (canManageMembers)
+            {
+                <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" data-right="add">
+                    <i class="layui-icon layui-icon-add-1"></i> 添加
+                </button>
+                <button type="button" class="layui-btn layui-btn-sm layui-btn-danger" data-right="remove">
+                    <i class="layui-icon layui-icon-delete"></i> 移除
+                </button>
+            }
         </div>
     </script>
 
@@ -339,7 +356,8 @@
                         filter: currentFilterInput().val()
                     },
                     toolbar: '#orgTableToolbar',
-                    defaultToolbar: [],
+                    // 右侧工具栏：筛选列 / 导出 / 打印 三个默认图标
+                    defaultToolbar: ['filter', 'exports', 'print'],
                     page: true,
                     limit: 10,
                     limits: [10, 20, 50],
@@ -375,6 +393,7 @@
                     var url = urls.create + (currentOrg ? '?parentId=' + encodeURIComponent(currentOrg.id) : '');
 
                     layer.open({
+                        id: 'organizationUnitCreateLayer',
                         type: 2,
                         title: currentOrg ? '在「' + escapeHtml(currentOrg.title) + '」下新增机构' : '新增顶级机构',
                         content: url,
@@ -385,9 +404,9 @@
                             window.dialogResult = false;
 
                             // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframe = layero.find('iframe')[0];
-                            var submitBtn = iframe && iframe.contentWindow
-                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                            var iframeWin = window[layero.find('iframe')[0]['name']];
+                            var submitBtn = iframeWin && iframeWin.document
+                                ? iframeWin.document.getElementById('organizationUnitFormSubmit')
                                 : null;
 
                             if (submitBtn) {
@@ -414,6 +433,7 @@
                     }
 
                     layer.open({
+                        id: 'organizationUnitEditLayer',
                         type: 2,
                         title: '编辑机构 - ' + escapeHtml(currentOrg.title),
                         content: urls.edit + '?id=' + encodeURIComponent(currentOrg.id),
@@ -424,9 +444,9 @@
                             window.dialogResult = false;
 
                             // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframe = layero.find('iframe')[0];
-                            var submitBtn = iframe && iframe.contentWindow
-                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                            var iframeWin = window[layero.find('iframe')[0]['name']];
+                            var submitBtn = iframeWin && iframeWin.document
+                                ? iframeWin.document.getElementById('organizationUnitFormSubmit')
                                 : null;
 
                             if (submitBtn) {
@@ -491,6 +511,7 @@
                     }
 
                     layer.open({
+                        id: 'organizationUnitPickerLayer',
                         type: 2,
                         title: '添加' + modeTitle() + '到「' + escapeHtml(currentOrg.title) + '」',
                         content: urls.picker + '?id=' + encodeURIComponent(currentOrg.id) + '&mode=' + mode,
@@ -501,9 +522,9 @@
                             window.dialogResult = false;
 
                             // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframe = layero.find('iframe')[0];
-                            var submitBtn = iframe && iframe.contentWindow
-                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                            var iframeWin = window[layero.find('iframe')[0]['name']];
+                            var submitBtn = iframeWin && iframeWin.document
+                                ? iframeWin.document.getElementById('organizationUnitPickerFormSubmit')
                                 : null;
 
                             if (submitBtn) {

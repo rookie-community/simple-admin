@@ -44,8 +44,10 @@ public class BaselineSmokeTests : AdminTestBase
     }
 
     /// <summary>
-    /// 权限项总数保持基线 21（与 verify-permissions.js 的「权限项总数 21」同源：
-    /// 均来自 IPermissionAppService.GetAsync 的可见权限集合），防止本期误增权限定义。
+    /// 权限项总数保持基线 43：
+    /// 原 21 项 ABP 内置（身份 / 租户 / 设置 / 功能）+ 任务调度 8 项 +
+    /// 平台新增自定义 14 项（审计日志 1、安全日志 1、声明类型 4、后台作业队列 3、组织架构 5），
+    /// 防止未评估地误增 / 误删权限定义。
     /// </summary>
     [TestMethod]
     public async Task Permission_Items_Total_Should_Match_Frozen_Baseline()
@@ -56,9 +58,59 @@ public class BaselineSmokeTests : AdminTestBase
 
         var totalCount = permissions.Groups.Sum(g => g.Permissions.Count);
         Assert.AreEqual(
-            21,
+            43,
             totalCount,
-            $"可见权限项总数应为 21（本期禁止新增权限定义），实际为 {totalCount}。");
+            $"可见权限项总数应为 43（任务调度 8 项 + 平台自定义 14 项），实际为 {totalCount}。");
+    }
+
+    /// <summary>
+    /// Admin 分组应完整定义平台自定义权限（菜单级 + 按钮级），且内置 admin 角色默认全部获授，
+    /// 保证升级后的宿主库无需手工勾选即可使用新增页面。
+    /// </summary>
+    [TestMethod]
+    public async Task Admin_Group_Permissions_Should_Be_Defined_And_Granted_To_Admin_Role()
+    {
+        var expected = new[]
+        {
+            AdminPermissions.AuditLogs,
+            AdminPermissions.SecurityLogs,
+            AdminPermissions.ClaimTypes,
+            AdminPermissions.ClaimTypeActions.Create,
+            AdminPermissions.ClaimTypeActions.Update,
+            AdminPermissions.ClaimTypeActions.Delete,
+            AdminPermissions.BackgroundJobs,
+            AdminPermissions.BackgroundJobActions.Retry,
+            AdminPermissions.BackgroundJobActions.Delete,
+            AdminPermissions.OrganizationUnits,
+            AdminPermissions.OrganizationUnitActions.Create,
+            AdminPermissions.OrganizationUnitActions.Update,
+            AdminPermissions.OrganizationUnitActions.Delete,
+            AdminPermissions.OrganizationUnitActions.ManageMembers,
+            AdminPermissions.Scheduler,
+            AdminPermissions.SchedulerActions.Create,
+            AdminPermissions.SchedulerActions.Update,
+            AdminPermissions.SchedulerActions.Delete,
+            AdminPermissions.SchedulerActions.Toggle,
+            AdminPermissions.SchedulerActions.RunOnce,
+            AdminPermissions.SchedulerActions.ViewLogs,
+            AdminPermissions.SchedulerActions.ClearLogs,
+        };
+
+        var permissions = await _permissionAppService.GetAsync(PermissionProviders.Role, "admin");
+        var adminGroup = permissions.Groups.FirstOrDefault(g => g.Name == AdminPermissions.GroupName);
+        Assert.IsNotNull(adminGroup, $"应存在权限分组 '{AdminPermissions.GroupName}'。");
+
+        var byName = adminGroup.Permissions.ToDictionary(p => p.Name);
+        foreach (var name in expected)
+        {
+            Assert.IsTrue(byName.ContainsKey(name), $"Admin 分组应定义权限 '{name}'。");
+            Assert.IsTrue(byName[name].IsGranted, $"内置 admin 角色应默认拥有权限 '{name}'。");
+        }
+
+        // 子权限的 ParentName 应指向所属顶级权限（权限树才能正确挂在父节点下）
+        Assert.AreEqual(AdminPermissions.ClaimTypes, byName[AdminPermissions.ClaimTypeActions.Create].ParentName);
+        Assert.AreEqual(AdminPermissions.BackgroundJobs, byName[AdminPermissions.BackgroundJobActions.Retry].ParentName);
+        Assert.AreEqual(AdminPermissions.OrganizationUnits, byName[AdminPermissions.OrganizationUnitActions.ManageMembers].ParentName);
     }
 
     /// <summary>设置定义可解析：应能取到 ABP 内建设置定义，且集合非空。</summary>

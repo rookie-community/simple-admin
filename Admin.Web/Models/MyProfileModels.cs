@@ -1,3 +1,5 @@
+using Admin.Security;
+
 namespace Admin.Web.Models;
 
 /// <summary>
@@ -95,4 +97,43 @@ public class DelegationsViewModel
 
     /// <summary>委托给我的（只读；生效期间被委托人可用我的权限）。</summary>
     public List<DelegationListDto> DelegatedToMe { get; set; } = new();
+}
+
+/// <summary>账户关联页（含第三方登录绑定）。</summary>
+public class LinkedAccountsViewModel
+{
+    public List<LinkedAccountViewModel> Accounts { get; set; } = new();
+
+    /// <summary>当前帐号已绑定的外部登录。</summary>
+    public List<AdminUserLoginDto> ExternalLogins { get; set; } = new();
+
+    /// <summary>已启用的第三方登录提供程序。</summary>
+    public List<ExternalProviderOption> Providers { get; set; } = new();
+
+    public string? Message { get; set; }
+}
+
+/// <summary>解绑外部登录输入。</summary>
+public class RemoveExternalLoginInput
+{
+    public string LoginProvider { get; set; } = string.Empty;
+
+    public string ProviderKey { get; set; } = string.Empty;
+}
+
+/// <summary>个人中心 - 安全中心页视图模型。</summary>
+public class MySecurityViewModel
+{
+    public MySecurityInfoDto Info { get; set; } = new();
+
+    public List<MySessionDto> Sessions { get; set; } = new();
+
+    public List<MySecurityLogDto> Logs { get; set; } = new();
+
+    public long LogsTotalCount { get; set; }
+
+    public MyPreferencesDto Preferences { get; set; } = new();
+
+    /// <summary>当前 Web 会话绑定 Cookie 值（标识"当前会话"）。</summary>
+    public string CurrentSessionId { get; set; } = string.Empty;
 }

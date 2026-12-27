@@ -126,7 +126,11 @@ namespace Admin.Desktop.ViewModel.Accounts
                 if (tokenResponse.IsError)
                 {
                     _logger.LogError("Failed to get token: {Error} - {ErrorDescription}", tokenResponse.Error, tokenResponse.ErrorDescription);
-                    MessageBox.Error($"Failed to get token: {tokenResponse.Error} - {tokenResponse.ErrorDescription}", "登录失败");
+                    // 邮箱未验证 / 帐号未激活时密码模式会返回 invalid_grant，提示可先完成邮箱验证
+                    var hint = string.Equals(tokenResponse.Error, "invalid_grant", StringComparison.OrdinalIgnoreCase)
+                        ? Environment.NewLine + "（若帐号开启了邮箱验证，请点击下方「验证邮箱」完成确认后再登录）"
+                        : string.Empty;
+                    MessageBox.Error($"Failed to get token: {tokenResponse.Error} - {tokenResponse.ErrorDescription}{hint}", "登录失败");
                     return;
                 }
 
@@ -163,6 +167,14 @@ namespace Admin.Desktop.ViewModel.Accounts
                 IsUploading = false;
                 loadDialog.Close();
             }
+        }
+
+        /// <summary>打开邮箱验证窗口（登录前按邮箱获取验证码完成邮箱确认）。</summary>
+        [RelayCommand]
+        private void OpenVerifyEmail()
+        {
+            var view = new VerifyEmailView();
+            view.ShowDialog();
         }
 
         partial void OnCurrentLangChanged(string value)

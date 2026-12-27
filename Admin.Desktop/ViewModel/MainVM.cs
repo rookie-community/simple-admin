@@ -94,7 +94,8 @@ namespace Admin.Desktop.ViewModel
 
                 var navs = await BuiderNavItemsAsync();
                 NavItems = new ObservableCollection<NavDto>(navs);
-                var home = NavItems.FirstOrDefault(x => x.Type != NavType.Group);
+                // 首页固定为「工作台 > 控制台」（ConsoleView），树形菜单下需递归查找
+                var home = FindNavItemByContent(NavItems, typeof(ConsoleView).FullName ?? string.Empty);
                 if (home != null)
                 {
                     SetCurrentTabItem(home);
@@ -234,7 +235,9 @@ namespace Admin.Desktop.ViewModel
             try
             {
                 //根据用户权限过滤菜单
-                var userPermissionResult = await _permissionAppService.GetAsync("U", UserName);
+                // ABP 的用户权限提供程序（UserPermissionValueProvider）以「用户 Id」为 providerKey，
+                // 传用户名会查不到该用户自身的权限（只能拿到角色继承的权限）
+                var userPermissionResult = await _permissionAppService.GetAsync("U", App.CurrentUser.Id.ToString());
                 permissions = userPermissionResult.Groups.SelectMany(x => x.Permissions).ToList();
                 var rolesResult = await _identityUserAppService.GetRolesAsync(App.CurrentUser.Id);
                 foreach (var role in rolesResult.Items)
@@ -284,6 +287,28 @@ namespace Admin.Desktop.ViewModel
                 }
             }
             return result;
+        }
+
+        /// <summary>在树形菜单中递归查找指定 Content 的叶子菜单项。</summary>
+        private static NavDto? FindNavItemByContent(IEnumerable<NavDto> items, string content)
+        {
+            foreach (var item in items)
+            {
+                if (item.Content != null && string.Equals(item.Content.ToString(), content, StringComparison.Ordinal))
+                {
+                    return item;
+                }
+
+                if (item.Type == NavType.Group && item.Items != null)
+                {
+                    var found = FindNavItemByContent(item.Items, content);
+                    if (found != null)
+                    {
+                        return found;
+                    }
+                }
+            }
+            return null;
         }
 
         private void SetCurrentTabItem(NavDto navItem, object[]? parameters = null)

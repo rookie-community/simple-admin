@@ -128,7 +128,8 @@
                 url: urls.list,
                 method: 'get',
                 toolbar: '#tenantTableToolbar',
-                defaultToolbar: ['filter', 'print'],
+                // 右侧工具栏：筛选列 / 导出 / 打印 三个默认图标
+                defaultToolbar: ['filter', 'exports', 'print'],
                 // layui 的 'full-N' 表示「视口高度 - N」，N 取表格顶部到视口顶部的距离加底部留白 45
                 height: 'full-' + (Math.ceil($('#tenantTable').offset().top) + 45),
                 page: true,
@@ -156,6 +157,7 @@
             var active = {
                 add: function () {
                     layer.open({
+                        id: 'tenantsCreateLayer',
                         type: 2,
                         title: '新增租户',
                         content: urls.create,
@@ -166,9 +168,9 @@
                             window.dialogResult = false;
 
                             // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframe = layero.find('iframe')[0];
-                            var submitBtn = iframe && iframe.contentWindow
-                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                            var iframeWin = window[layero.find('iframe')[0]['name']];
+                            var submitBtn = iframeWin && iframeWin.document
+                                ? iframeWin.document.getElementById('tenantFormSubmit')
                                 : null;
 
                             if (submitBtn) {
@@ -189,6 +191,7 @@
 
                 edit: function (row) {
                     layer.open({
+                        id: 'tenantsEditLayer',
                         type: 2,
                         title: '编辑租户 - ' + escapeHtml(row.name),
                         content: urls.edit + '?id=' + encodeURIComponent(row.id),
@@ -199,9 +202,9 @@
                             window.dialogResult = false;
 
                             // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframe = layero.find('iframe')[0];
-                            var submitBtn = iframe && iframe.contentWindow
-                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                            var iframeWin = window[layero.find('iframe')[0]['name']];
+                            var submitBtn = iframeWin && iframeWin.document
+                                ? iframeWin.document.getElementById('tenantFormSubmit')
                                 : null;
 
                             if (submitBtn) {
@@ -237,6 +240,7 @@
                 // 连接串配置：以 iframe 表单页打开，父页面配置「保存 / 取消」
                 connection: function (row) {
                     layer.open({
+                        id: 'tenantsConnectionLayer',
                         type: 2,
                         title: '连接串 - ' + escapeHtml(row.name),
                         content: urls.connection + '?id=' + encodeURIComponent(row.id),
@@ -247,9 +251,9 @@
                             window.dialogResult = false;
 
                             // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframe = layero.find('iframe')[0];
-                            var submitBtn = iframe && iframe.contentWindow
-                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                            var iframeWin = window[layero.find('iframe')[0]['name']];
+                            var submitBtn = iframeWin && iframeWin.document
+                                ? iframeWin.document.getElementById('tenantConnectionFormSubmit')
                                 : null;
 
                             if (submitBtn) {

@@ -10,6 +10,74 @@ public class SettingsIndexViewModel
     public EmailSettingsViewModel Email { get; set; } = new();
 
     public GeneralSettingsViewModel General { get; set; } = new();
+
+    /// <summary>ABP Identity / Account 内建安全策略设置（密码、锁定、登录与注册）。</summary>
+    public SecuritySettingsViewModel Security { get; set; } = new();
+}
+
+/// <summary>
+/// 安全策略回显模型：映射 ABP Identity 的 Password / Lockout / SignIn 设置与 Account 的
+/// IsSelfRegistrationEnabled / EnableLocalLogin 设置。未显式设置时展示 ABP 定义中的默认值；
+/// 写回后由 <c>AbpIdentityOptionsManager</c> 在运行时动态读取，立即对密码校验与登录生效。
+/// </summary>
+public class SecuritySettingsViewModel
+{
+    public int PasswordRequiredLength { get; set; }
+
+    public int PasswordRequiredUniqueChars { get; set; }
+
+    public bool PasswordRequireDigit { get; set; }
+
+    public bool PasswordRequireLowercase { get; set; }
+
+    public bool PasswordRequireUppercase { get; set; }
+
+    public bool PasswordRequireNonAlphanumeric { get; set; }
+
+    public bool LockoutAllowedForNewUsers { get; set; }
+
+    /// <summary>锁定时长（秒），对应 Abp.Identity.Lockout.LockoutDuration。</summary>
+    public int LockoutDurationSeconds { get; set; }
+
+    public int LockoutMaxFailedAccessAttempts { get; set; }
+
+    public bool SignInRequireConfirmedEmail { get; set; }
+
+    public bool SignInRequireConfirmedPhoneNumber { get; set; }
+
+    public bool AccountEnableLocalLogin { get; set; }
+
+    public bool AccountIsSelfRegistrationEnabled { get; set; }
+}
+
+/// <summary>安全策略保存输入（与回显模型字段一一对应）。</summary>
+public class SecuritySettingSaveInput
+{
+    public int PasswordRequiredLength { get; set; }
+
+    public int PasswordRequiredUniqueChars { get; set; }
+
+    public bool PasswordRequireDigit { get; set; }
+
+    public bool PasswordRequireLowercase { get; set; }
+
+    public bool PasswordRequireUppercase { get; set; }
+
+    public bool PasswordRequireNonAlphanumeric { get; set; }
+
+    public bool LockoutAllowedForNewUsers { get; set; }
+
+    public int LockoutDurationSeconds { get; set; }
+
+    public int LockoutMaxFailedAccessAttempts { get; set; }
+
+    public bool SignInRequireConfirmedEmail { get; set; }
+
+    public bool SignInRequireConfirmedPhoneNumber { get; set; }
+
+    public bool AccountEnableLocalLogin { get; set; }
+
+    public bool AccountIsSelfRegistrationEnabled { get; set; }
 }
 
 /// <summary>

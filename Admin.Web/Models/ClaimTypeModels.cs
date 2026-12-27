@@ -4,12 +4,18 @@ namespace Admin.Web.Models;
 /// 声明类型管理（管理线）视图模型。
 /// 数据来源：IdentityClaimTypeManager + IIdentityClaimTypeRepository（社区版 Volo.Abp.Identity.Domain 内建，
 /// 社区版不含 IIdentityClaimTypeAppService —— Pro 能力，架构裁决走「自研薄层 + 仓储直调」）。
-/// 鉴权：复用 IdentityPermissions.Users.ManagePermissions（零新增权限定义）。
+/// 鉴权：使用平台自定义的 Admin.ClaimTypes 及其按钮级子权限。
 /// </summary>
 public class ClaimTypeIndexViewModel
 {
-    /// <summary>是否可写（创建/编辑/删除按钮显隐）。</summary>
-    public bool CanManage { get; set; }
+    /// <summary>是否可新增（对应 Admin.ClaimTypes.Create）。</summary>
+    public bool CanCreate { get; set; }
+
+    /// <summary>是否可编辑（对应 Admin.ClaimTypes.Update）。</summary>
+    public bool CanUpdate { get; set; }
+
+    /// <summary>是否可删除（对应 Admin.ClaimTypes.Delete）。</summary>
+    public bool CanDelete { get; set; }
 }
 
 /// <summary>声明类型列表行。</summary>

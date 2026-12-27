@@ -1,269 +1,436 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using Quartz;
-using Quartz.Impl.Matchers;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Admin.Permissions;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Logging;
+using Quartz;
 using Volo.Abp;
+using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
+using Volo.Abp.Domain.Repositories;
+using Volo.Abp.Guids;
 
-namespace Admin.Jobs
+namespace Admin.Jobs;
+
+/// <summary>
+/// 定时任务管理（自建页面，替代 Quartz 官方 Dashboard）：
+/// 任务配置持久化在 AppJobConfigs 表，执行日志持久化在 AppJobLogs 表；
+/// 配置变更落库后同步 Quartz 调度器（调度器使用 RAMJobStore，启动时按配置表全量注册）。
+/// </summary>
+[Authorize(AdminPermissions.Scheduler)]
+public class JobAppService : ApplicationService, IJobAppService
 {
-    /// <summary>
-    /// 定时任务管理。直接读写 Quartz 的 <see cref="IScheduler"/>：
-    /// 作业本身存放在调度器里（当前是内存存储），登记在 <see cref="JobRegistry"/> 的类型才允许被创建。
-    /// </summary>
-    [Authorize]
-    public class JobAppService : ApplicationService, IJobAppService
+    private readonly IRepository<JobConfig, Guid> _jobConfigRepository;
+    private readonly IRepository<JobLog, Guid> _jobLogRepository;
+    private readonly IGuidGenerator _guidGenerator;
+    private readonly QuartzJobScheduler _jobScheduler;
+
+    public JobAppService(
+        IRepository<JobConfig, Guid> jobConfigRepository,
+        IRepository<JobLog, Guid> jobLogRepository,
+        IGuidGenerator guidGenerator,
+        QuartzJobScheduler jobScheduler)
     {
-        private readonly ISchedulerFactory _schedulerFactory;
+        _jobConfigRepository = jobConfigRepository;
+        _jobLogRepository = jobLogRepository;
+        _guidGenerator = guidGenerator;
+        _jobScheduler = jobScheduler;
+    }
 
-        public JobAppService(ISchedulerFactory schedulerFactory)
+    public virtual async Task<PagedResultDto<JobConfigDto>> GetListAsync(GetJobConfigsInput input)
+    {
+        var query = await _jobConfigRepository.GetQueryableAsync();
+
+        if (!string.IsNullOrWhiteSpace(input.Filter))
         {
-            _schedulerFactory = schedulerFactory;
+            var filter = input.Filter.Trim();
+            query = query.Where(x => x.JobName.Contains(filter)
+                || x.DisplayName.Contains(filter)
+                || x.JobType.Contains(filter));
         }
 
-        public async Task<List<JobDto>> GetListAsync()
+        var totalCount = await AsyncExecuter.LongCountAsync(query);
+
+        var configs = await AsyncExecuter.ToListAsync(
+            query.OrderBy(x => x.CreationTime)
+                .ThenBy(x => x.JobName)
+                .Skip(input.SkipCount)
+                .Take(input.MaxResultCount));
+
+        var items = new List<JobConfigDto>(configs.Count);
+
+        foreach (var config in configs)
         {
-            var scheduler = await _schedulerFactory.GetScheduler();
-            var jobKeys = await scheduler.GetJobKeys(GroupMatcher<JobKey>.AnyGroup());
-            var result = new List<JobDto>();
-
-            foreach (var jobKey in jobKeys.OrderBy(x => x.Group).ThenBy(x => x.Name))
-            {
-                var jobDetail = await scheduler.GetJobDetail(jobKey);
-
-                if (jobDetail is null)
-                {
-                    continue;
-                }
-
-                var triggers = await scheduler.GetTriggersOfJob(jobKey);
-
-                if (triggers.Count == 0)
-                {
-                    // 只登记了作业、还没挂触发器的情况也要展示出来
-                    result.Add(MapToDto(jobDetail, null, TriggerState.None));
-                    continue;
-                }
-
-                foreach (var trigger in triggers)
-                {
-                    var state = await scheduler.GetTriggerState(trigger.Key);
-                    result.Add(MapToDto(jobDetail, trigger, state));
-                }
-            }
-
-            return result;
+            var nextFireTime = config.IsEnabled
+                ? await _jobScheduler.GetNextFireTimeAsync(config.JobName, config.JobGroup)
+                : null;
+            items.Add(MapToDto(config, nextFireTime));
         }
 
-        public Task<List<JobTypeDto>> GetTypesAsync()
+        return new PagedResultDto<JobConfigDto>(totalCount, items);
+    }
+
+    public virtual Task<JobConfigFormDto> GetCreateFormAsync() =>
+        Task.FromResult(new JobConfigFormDto
         {
-            return Task.FromResult(JobRegistry.All
-                .Select(x => new JobTypeDto
-                {
-                    TypeName = x.TypeName,
-                    DisplayName = x.DisplayName,
-                    Description = x.Description,
-                    DefaultCron = x.DefaultCron
-                })
-                .ToList());
+            JobGroup = AdminQuartz.DefaultJobGroup,
+            IsEnabled = true,
+            JobTypes = GetJobTypeOptions()
+        });
+
+    public virtual async Task<JobConfigFormDto?> GetEditFormAsync(Guid id)
+    {
+        var config = await _jobConfigRepository.FindAsync(id);
+
+        if (config is null)
+        {
+            return null;
         }
 
-        public async Task<JobDto> CreateAsync(CreateJobInput input)
+        return new JobConfigFormDto
         {
-            var descriptor = JobRegistry.Find(input.JobTypeName)
-                ?? throw new UserFriendlyException("作业类型不存在或未登记到作业注册表");
-
-            if (!CronExpression.IsValidExpression(input.CronExpression))
-            {
-                throw new UserFriendlyException("Cron 表达式无效，请检查格式（如 0 0/5 * * * ?）");
-            }
-
-            var group = ResolveGroup(input.Group);
-            var name = input.Name.Trim();
-            var jobKey = new JobKey(name, group);
-            var scheduler = await _schedulerFactory.GetScheduler();
-
-            if (await scheduler.CheckExists(jobKey))
-            {
-                throw new UserFriendlyException($"分组 {group} 下已存在名为 {name} 的任务");
-            }
-
-            var jobDetail = JobBuilder.Create(descriptor.Type)
-                .WithIdentity(jobKey)
-                .WithDescription(input.Description ?? descriptor.Description)
-                .StoreDurably()
-                .Build();
-
-            await scheduler.AddJob(jobDetail, replace: false);
-
-            var trigger = TriggerBuilder.Create()
-                .WithIdentity(name + "-trigger", group)
-                .ForJob(jobKey)
-                .WithDescription(descriptor.DisplayName)
-                .WithCronSchedule(input.CronExpression)
-                .Build();
-
-            await scheduler.ScheduleJob(trigger);
-
-            return MapToDto(jobDetail, trigger, await scheduler.GetTriggerState(trigger.Key));
-        }
-
-        public async Task<JobDto> UpdateAsync(UpdateJobInput input)
-        {
-            if (!CronExpression.IsValidExpression(input.CronExpression))
-            {
-                throw new UserFriendlyException("Cron 表达式无效，请检查格式（如 0 0/5 * * * ?）");
-            }
-
-            var scheduler = await _schedulerFactory.GetScheduler();
-            var jobKey = await EnsureJobExistsAsync(scheduler, new JobKeyInput { Name = input.Name, Group = input.Group });
-            var existing = await scheduler.GetJobDetail(jobKey)
-                ?? throw new UserFriendlyException("任务不存在，可能已被其它会话删除，请刷新列表");
-
-            // 作业类型不允许改：换了类型等于换了一个任务，应当删除后新建
-            var jobDetail = JobBuilder.Create(existing.JobType)
-                .WithIdentity(jobKey)
-                .WithDescription(input.Description ?? existing.Description)
-                .StoreDurably()
-                .Build();
-
-            await scheduler.AddJob(jobDetail, replace: true);
-
-            var triggerKey = (await scheduler.GetTriggersOfJob(jobKey)).FirstOrDefault()?.Key;
-
-            var trigger = triggerKey is null
-                ? TriggerBuilder.Create()
-                    .WithIdentity(input.Name + "-trigger", jobKey.Group)
-                    .ForJob(jobKey)
-                    .WithDescription(JobRegistry.GetDisplayName(existing.JobType))
-                    .WithCronSchedule(input.CronExpression)
-                    .Build()
-                : TriggerBuilder.Create()
-                    .WithIdentity(triggerKey)
-                    .ForJob(jobKey)
-                    .WithDescription(JobRegistry.GetDisplayName(existing.JobType))
-                    .WithCronSchedule(input.CronExpression)
-                    .Build();
-
-            if (triggerKey is null)
-            {
-                await scheduler.ScheduleJob(trigger);
-            }
-            else
-            {
-                await scheduler.RescheduleJob(triggerKey, trigger);
-            }
-
-            return MapToDto(jobDetail, trigger, await scheduler.GetTriggerState(trigger.Key));
-        }
-
-        public async Task PauseAsync(JobKeyInput input)
-        {
-            var scheduler = await _schedulerFactory.GetScheduler();
-            var jobKey = await EnsureJobExistsAsync(scheduler, input);
-            var triggerKey = await GetFirstTriggerKeyAsync(scheduler, jobKey);
-
-            if (triggerKey is not null)
-            {
-                var state = await scheduler.GetTriggerState(triggerKey);
-
-                if (state == TriggerState.Paused)
-                {
-                    throw new UserFriendlyException("该任务已处于暂停状态");
-                }
-
-                await scheduler.PauseTrigger(triggerKey);
-                return;
-            }
-
-            await scheduler.PauseJob(jobKey);
-        }
-
-        public async Task ResumeAsync(JobKeyInput input)
-        {
-            var scheduler = await _schedulerFactory.GetScheduler();
-            var jobKey = await EnsureJobExistsAsync(scheduler, input);
-            var triggerKey = await GetFirstTriggerKeyAsync(scheduler, jobKey);
-
-            if (triggerKey is not null)
-            {
-                var state = await scheduler.GetTriggerState(triggerKey);
-
-                if (state is TriggerState.Normal or TriggerState.Blocked)
-                {
-                    throw new UserFriendlyException("该任务正在运行中，无需恢复");
-                }
-
-                // 已结束（Complete）的触发器无法恢复，只能重新调度一个
-                if (state == TriggerState.Complete)
-                {
-                    throw new UserFriendlyException("该触发器已执行完毕，请删除后重新创建任务");
-                }
-
-                await scheduler.ResumeTrigger(triggerKey);
-                return;
-            }
-
-            await scheduler.ResumeJob(jobKey);
-        }
-
-        public async Task TriggerNowAsync(JobKeyInput input)
-        {
-            var scheduler = await _schedulerFactory.GetScheduler();
-            var jobKey = await EnsureJobExistsAsync(scheduler, input);
-
-            await scheduler.TriggerJob(jobKey);
-        }
-
-        public async Task DeleteAsync(JobKeyInput input)
-        {
-            var scheduler = await _schedulerFactory.GetScheduler();
-            var jobKey = await EnsureJobExistsAsync(scheduler, input);
-
-            // 删除作业会连带删除它名下的所有触发器
-            if (!await scheduler.DeleteJob(jobKey))
-            {
-                throw new UserFriendlyException("任务删除失败，请刷新后重试");
-            }
-        }
-
-        private static async Task<JobKey> EnsureJobExistsAsync(IScheduler scheduler, JobKeyInput input)
-        {
-            var jobKey = new JobKey(input.Name, ResolveGroup(input.Group));
-
-            if (!await scheduler.CheckExists(jobKey))
-            {
-                throw new UserFriendlyException("任务不存在，可能已被其它会话删除，请刷新列表");
-            }
-
-            return jobKey;
-        }
-
-        private static async Task<TriggerKey?> GetFirstTriggerKeyAsync(IScheduler scheduler, JobKey jobKey)
-        {
-            var triggers = await scheduler.GetTriggersOfJob(jobKey);
-            return triggers.FirstOrDefault()?.Key;
-        }
-
-        private static string ResolveGroup(string? group) =>
-            string.IsNullOrWhiteSpace(group) ? ScheduledJobSeeder.DefaultGroup : group!.Trim();
-
-        private static JobDto MapToDto(IJobDetail jobDetail, ITrigger? trigger, TriggerState state) => new()
-        {
-            Name = jobDetail.Key.Name,
-            Group = jobDetail.Key.Group,
-            JobTypeName = jobDetail.JobType.FullName ?? jobDetail.JobType.Name,
-            JobTypeDisplayName = JobRegistry.GetDisplayName(jobDetail.JobType),
-            Description = jobDetail.Description,
-            DisallowConcurrent = jobDetail.JobType.IsDefined(typeof(DisallowConcurrentExecutionAttribute), inherit: true),
-            TriggerName = trigger?.Key.Name,
-            TriggerGroup = trigger?.Key.Group,
-            CronExpression = (trigger as ICronTrigger)?.CronExpressionString,
-            PreviousFireTime = trigger?.GetPreviousFireTimeUtc(),
-            NextFireTime = trigger?.GetNextFireTimeUtc(),
-            State = state.ToString()
+            Id = config.Id,
+            JobName = config.JobName,
+            DisplayName = config.DisplayName,
+            JobGroup = config.JobGroup,
+            JobType = config.JobType,
+            CronExpression = config.CronExpression,
+            Description = config.Description,
+            IsEnabled = config.IsEnabled,
+            JobTypes = GetJobTypeOptions()
         };
     }
+
+    [Authorize(AdminPermissions.SchedulerActions.Create)]
+    public virtual async Task<JobConfigDto> CreateAsync(CreateJobConfigInput input)
+    {
+        var jobName = input.JobName.Trim();
+
+        if (await _jobConfigRepository.AnyAsync(x => x.JobName == jobName))
+        {
+            throw new UserFriendlyException($"任务名称 {jobName} 已存在");
+        }
+
+        var jobType = AdminQuartz.ResolveJobTypeRequired(input.JobType);
+        var cron = ValidateCron(input.CronExpression);
+
+        var config = new JobConfig(_guidGenerator.Create(), jobName, input.DisplayName.Trim(), jobType.FullName!, cron)
+        {
+            JobGroup = string.IsNullOrWhiteSpace(input.JobGroup) ? AdminQuartz.DefaultJobGroup : input.JobGroup.Trim(),
+            Description = input.Description?.Trim(),
+            IsEnabled = input.IsEnabled
+        };
+
+        await _jobConfigRepository.InsertAsync(config, autoSave: true);
+
+        await ApplyToSchedulerAsync(config);
+
+        return MapToDto(config);
+    }
+
+    [Authorize(AdminPermissions.SchedulerActions.Update)]
+    public virtual async Task<JobConfigDto> UpdateAsync(UpdateJobConfigInput input)
+    {
+        var config = await _jobConfigRepository.FindAsync(input.Id)
+            ?? throw new UserFriendlyException("任务不存在或已被删除");
+
+        var jobType = AdminQuartz.ResolveJobTypeRequired(input.JobType);
+        var cron = ValidateCron(input.CronExpression);
+
+        config.DisplayName = input.DisplayName.Trim();
+        config.JobType = jobType.FullName!;
+        config.CronExpression = cron;
+        config.Description = input.Description?.Trim();
+        config.IsEnabled = input.IsEnabled;
+
+        await _jobConfigRepository.UpdateAsync(config, autoSave: true);
+
+        await ApplyToSchedulerAsync(config);
+
+        var nextFireTime = config.IsEnabled
+            ? await _jobScheduler.GetNextFireTimeAsync(config.JobName, config.JobGroup)
+            : null;
+
+        return MapToDto(config, nextFireTime);
+    }
+
+    [Authorize(AdminPermissions.SchedulerActions.Delete)]
+    public virtual async Task<int> DeleteAsync(DeleteJobConfigsInput input)
+    {
+        var ids = input?.Ids ?? new List<Guid>();
+
+        if (ids.Count == 0)
+        {
+            throw new UserFriendlyException("请先选中要删除的任务");
+        }
+
+        var configs = await _jobConfigRepository.GetListAsync(x => ids.Contains(x.Id));
+
+        if (configs.Count == 0)
+        {
+            throw new UserFriendlyException("任务不存在或已被删除");
+        }
+
+        var jobConfigIds = configs.Select(x => x.Id).ToList();
+
+        // 先删日志再删配置：数据库外键已配置级联删除，这里显式清理保证未同步外键的旧库同样删干净
+        await _jobLogRepository.DeleteAsync(x => jobConfigIds.Contains(x.JobConfigId), autoSave: true);
+        await _jobConfigRepository.DeleteManyAsync(configs, autoSave: true);
+
+        foreach (var config in configs)
+        {
+            try
+            {
+                await _jobScheduler.RemoveAsync(config.JobName, config.JobGroup);
+            }
+            catch (Exception ex)
+            {
+                // 配置已删除，调度器移除失败只记录日志，重启后调度器会按配置表重建
+                Logger.LogWarning(ex, "从调度器移除任务 {JobName} 失败", config.JobName);
+            }
+        }
+
+        return configs.Count;
+    }
+
+    [Authorize(AdminPermissions.SchedulerActions.Toggle)]
+    public virtual async Task<int> SetEnabledAsync(SetJobConfigEnabledInput input)
+    {
+        var ids = input?.Ids ?? new List<Guid>();
+
+        if (ids.Count == 0)
+        {
+            throw new UserFriendlyException("请先选中要操作的任务");
+        }
+
+        var configs = await _jobConfigRepository.GetListAsync(x => ids.Contains(x.Id));
+
+        if (configs.Count == 0)
+        {
+            throw new UserFriendlyException("任务不存在或已被删除");
+        }
+
+        var isEnabled = input!.IsEnabled;
+        var changed = configs.Where(x => x.IsEnabled != isEnabled).ToList();
+
+        if (changed.Count == 0)
+        {
+            return 0;
+        }
+
+        foreach (var config in changed)
+        {
+            config.IsEnabled = isEnabled;
+        }
+
+        await _jobConfigRepository.UpdateManyAsync(changed, autoSave: true);
+
+        foreach (var config in changed)
+        {
+            try
+            {
+                await _jobScheduler.ApplyAsync(config);
+            }
+            catch (Exception ex)
+            {
+                // 状态已落库，单条同步失败只记录日志，避免影响其余任务的启动 / 暂停
+                Logger.LogWarning(ex, "同步任务 {JobName} 到调度器失败", config.JobName);
+            }
+        }
+
+        return changed.Count;
+    }
+
+    [Authorize(AdminPermissions.SchedulerActions.RunOnce)]
+    public virtual async Task RunOnceAsync(Guid id)
+    {
+        var config = await _jobConfigRepository.FindAsync(id)
+            ?? throw new UserFriendlyException("任务不存在或已被删除");
+
+        if (!config.IsEnabled)
+        {
+            throw new UserFriendlyException("任务已停用，启用后才能手动执行");
+        }
+
+        try
+        {
+            await _jobScheduler.RunOnceAsync(config);
+        }
+        catch (Exception ex) when (ex is not UserFriendlyException)
+        {
+            throw new UserFriendlyException($"触发执行失败：{ex.Message}");
+        }
+    }
+
+    public virtual async Task<PagedResultDto<JobLogDto>> GetLogListAsync(GetJobLogsInput input)
+    {
+        var query = await _jobLogRepository.GetQueryableAsync();
+
+        if (input.JobConfigId.HasValue && input.JobConfigId.Value != Guid.Empty)
+        {
+            var jobConfigId = input.JobConfigId.Value;
+            query = query.Where(x => x.JobConfigId == jobConfigId);
+        }
+
+        if (input.Status.HasValue)
+        {
+            var status = input.Status.Value;
+            query = query.Where(x => x.Status == status);
+        }
+
+        var totalCount = await AsyncExecuter.LongCountAsync(query);
+
+        var logs = await AsyncExecuter.ToListAsync(
+            query.OrderByDescending(x => x.StartTime)
+                .ThenByDescending(x => x.CreationTime)
+                .Skip(input.SkipCount)
+                .Take(input.MaxResultCount));
+
+        // 任务名称与分组来自配置表，按当前页的 JobConfigId 一次查出后补齐
+        var configIds = logs.Select(x => x.JobConfigId).Distinct().ToList();
+        var configMap = new Dictionary<Guid, JobConfig>();
+
+        if (configIds.Count > 0)
+        {
+            var configs = await _jobConfigRepository.GetListAsync(x => configIds.Contains(x.Id));
+            configMap = configs.ToDictionary(x => x.Id);
+        }
+
+        var items = new List<JobLogDto>(logs.Count);
+
+        foreach (var log in logs)
+        {
+            var dto = new JobLogDto
+            {
+                Id = log.Id,
+                JobConfigId = log.JobConfigId,
+                Status = log.Status,
+                StartTime = log.StartTime,
+                EndTime = log.EndTime,
+                DurationMs = log.DurationMs,
+                ErrorMessage = log.ErrorMessage,
+                CreationTime = log.CreationTime,
+                StatusText = FormatLogStatus(log.Status),
+                DurationText = log.Status == JobLogStatus.Running ? "—" : $"{log.DurationMs} ms",
+                StartTimeText = log.StartTime == default ? "—" : log.StartTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                EndTimeText = log.EndTime.HasValue ? log.EndTime.Value.ToString("yyyy-MM-dd HH:mm:ss") : "—"
+            };
+
+            if (configMap.TryGetValue(log.JobConfigId, out var config))
+            {
+                dto.JobName = config.JobName;
+                dto.JobGroup = config.JobGroup;
+            }
+
+            items.Add(dto);
+        }
+
+        return new PagedResultDto<JobLogDto>(totalCount, items);
+    }
+
+    [Authorize(AdminPermissions.SchedulerActions.ClearLogs)]
+    public virtual async Task<int> ClearLogsAsync(Guid? jobConfigId)
+    {
+        var query = await _jobLogRepository.GetQueryableAsync();
+
+        if (jobConfigId.HasValue && jobConfigId.Value != Guid.Empty)
+        {
+            var id = jobConfigId.Value;
+            query = query.Where(x => x.JobConfigId == id);
+        }
+
+        var count = await AsyncExecuter.LongCountAsync(query);
+
+        if (count == 0)
+        {
+            return 0;
+        }
+
+        if (jobConfigId.HasValue && jobConfigId.Value != Guid.Empty)
+        {
+            var id = jobConfigId.Value;
+            await _jobLogRepository.DeleteAsync(x => x.JobConfigId == id, autoSave: true);
+        }
+        else
+        {
+            await _jobLogRepository.DeleteAsync(x => true, autoSave: true);
+        }
+
+        return (int)count;
+    }
+
+    /// <summary>配置落库后同步调度器；调度器报错时提示用户，配置本身保留（可再次编辑修正）。</summary>
+    private async Task ApplyToSchedulerAsync(JobConfig config)
+    {
+        try
+        {
+            await _jobScheduler.ApplyAsync(config);
+        }
+        catch (Exception ex) when (ex is not UserFriendlyException)
+        {
+            throw new UserFriendlyException($"配置已保存，但同步到调度器失败：{ex.Message}");
+        }
+    }
+
+    /// <summary>与 Quartz 解析保持同一套规则：Quartz 拒绝的表达式不允许保存。</summary>
+    private static string ValidateCron(string cronExpression)
+    {
+        var cron = cronExpression.Trim();
+
+        try
+        {
+            CronScheduleBuilder.CronSchedule(cron);
+        }
+        catch (Exception)
+        {
+            throw new UserFriendlyException("Cron 表达式不合法，请使用 Quartz 格式，如「0 * * ? * *」表示每分钟执行一次");
+        }
+
+        return cron;
+    }
+
+    private static IReadOnlyList<JobTypeDto> GetJobTypeOptions() =>
+        AdminQuartz.GetJobTypes()
+            .Select(x => new JobTypeDto
+            {
+                Value = x.FullName!,
+                DisplayName = AdminQuartz.GetDisplayName(x),
+                Description = AdminQuartz.GetDescription(x.FullName),
+                DefaultCron = AdminQuartz.GetDefaultCron(x.FullName)
+            })
+            .ToList();
+
+    private static JobConfigDto MapToDto(JobConfig config, DateTimeOffset? nextFireTime = null)
+    {
+        var displayName = AdminQuartz.GetDisplayName(AdminQuartz.ResolveJobType(config.JobType));
+
+        return new JobConfigDto
+        {
+            Id = config.Id,
+            JobName = config.JobName,
+            DisplayName = config.DisplayName,
+            JobGroup = config.JobGroup,
+            JobType = config.JobType,
+            JobTypeDisplayName = string.IsNullOrEmpty(displayName) ? config.JobType : displayName,
+            CronExpression = config.CronExpression,
+            Description = config.Description,
+            IsEnabled = config.IsEnabled,
+            NextFireTime = nextFireTime,
+            NextFireTimeText = nextFireTime.HasValue
+                ? nextFireTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
+                : "—",
+            CreationTime = config.CreationTime
+        };
+    }
+
+    private static string FormatLogStatus(JobLogStatus status) => status switch
+    {
+        JobLogStatus.Running => "运行中",
+        JobLogStatus.Success => "成功",
+        JobLogStatus.Failed => "失败",
+        JobLogStatus.Cancelled => "已取消",
+        _ => status.ToString()
+    };
 }

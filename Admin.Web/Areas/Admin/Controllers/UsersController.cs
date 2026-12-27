@@ -1,3 +1,4 @@
+using Admin.Security;
 using Admin.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,24 +16,27 @@ namespace Admin.Web.Areas.Admin.Controllers;
 /// 表单页没有自己的按钮，弹层的「保存 / 取消」由列表页配置。
 /// </summary>
 [Area("Admin")]
-[Authorize]
+[Authorize(IdentityPermissions.Users.Default)]
 public class UsersController : AbpController
 {
     private readonly IIdentityUserAppService _identityUserAppService;
     private readonly IIdentityRoleAppService _identityRoleAppService;
     private readonly IPermissionChecker _permissionChecker;
     private readonly ICurrentUser _currentUser;
+    private readonly IAdminUserSecurityAppService _userSecurityAppService;
 
     public UsersController(
         IIdentityUserAppService identityUserAppService,
         IIdentityRoleAppService identityRoleAppService,
         IPermissionChecker permissionChecker,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IAdminUserSecurityAppService userSecurityAppService)
     {
         _identityUserAppService = identityUserAppService;
         _identityRoleAppService = identityRoleAppService;
         _permissionChecker = permissionChecker;
         _currentUser = currentUser;
+        _userSecurityAppService = userSecurityAppService;
     }
 
     public async Task<IActionResult> Index()
@@ -65,6 +69,7 @@ public class UsersController : AbpController
 
     /// <summary>新增用户表单页。</summary>
     [HttpGet]
+    [Authorize(IdentityPermissions.Users.Create)]
     public async Task<IActionResult> Create()
     {
         var model = new UserFormDto { Roles = await GetRoleOptionsAsync(null) };
@@ -74,6 +79,7 @@ public class UsersController : AbpController
 
     /// <summary>编辑用户表单页。</summary>
     [HttpGet]
+    [Authorize(IdentityPermissions.Users.Update)]
     public async Task<IActionResult> Edit(Guid id)
     {
         var user = await _identityUserAppService.GetAsync(id);
@@ -100,9 +106,11 @@ public class UsersController : AbpController
     public async Task<IActionResult> Detail(Guid id)
     {
         var user = await _identityUserAppService.GetAsync(id);
+        var security = await _userSecurityAppService.GetAsync(id);
 
         var model = new UserDetailDto
         {
+            CanUpdate = await _permissionChecker.IsGrantedAsync(IdentityPermissions.Users.Update),
             Id = user.Id,
             UserName = user.UserName ?? string.Empty,
             Name = user.Name,
@@ -118,7 +126,8 @@ public class UsersController : AbpController
             LastPasswordChangeTime = user.LastPasswordChangeTime,
             CreationTime = user.CreationTime,
             LastModificationTime = user.LastModificationTime,
-            RoleNames = (await GetAssignedRoleNamesAsync(id)).ToList()
+            RoleNames = (await GetAssignedRoleNamesAsync(id)).ToList(),
+            Security = security
         };
 
         return View(model);
@@ -126,6 +135,7 @@ public class UsersController : AbpController
 
     /// <summary>重置密码表单页。</summary>
     [HttpGet]
+    [Authorize(IdentityPermissions.Users.Update)]
     public async Task<IActionResult> ResetPassword(Guid id)
     {
         var user = await _identityUserAppService.GetAsync(id);
@@ -140,6 +150,7 @@ public class UsersController : AbpController
     /// <summary>新增用户。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(IdentityPermissions.Users.Create)]
     public async Task<LayuiResult> Create(UserSaveInput input)
     {
         if (string.IsNullOrWhiteSpace(input.Password))
@@ -166,6 +177,7 @@ public class UsersController : AbpController
     /// <summary>更新用户。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(IdentityPermissions.Users.Update)]
     public async Task<LayuiResult> Update(UserSaveInput input)
     {
         if (!input.Id.HasValue)
@@ -196,6 +208,7 @@ public class UsersController : AbpController
     /// <summary>删除用户。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(IdentityPermissions.Users.Delete)]
     public async Task<LayuiResult> Delete(Guid id)
     {
         EnsureNotCurrentUser(new[] { id });
@@ -206,6 +219,7 @@ public class UsersController : AbpController
     /// <summary>批量删除用户。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(IdentityPermissions.Users.Delete)]
     public async Task<LayuiResult> BatchDelete(string ids)
     {
         var userIds = ParseIds(ids);
@@ -224,6 +238,7 @@ public class UsersController : AbpController
     /// <summary>管理员重置密码：无需校验原密码。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(IdentityPermissions.Users.Update)]
     public async Task<LayuiResult> ResetPassword(ResetPasswordInput input)
     {
         if (!input.Id.HasValue)
@@ -253,6 +268,168 @@ public class UsersController : AbpController
         });
 
         return LayuiResult.Ok("密码已重置");
+    }
+
+    // ===============================================================
+    // 用户安全操作（解锁 / 重置两步验证 / 外部登录 / 声明 / 组织单元 / 会话）
+    // ===============================================================
+
+    /// <summary>解除登录锁定。</summary>
+    [HttpPost]
+    [IgnoreAntiforgeryToken]
+    [Authorize(IdentityPermissions.Users.Update)]
+    public async Task<LayuiResult> Unlock(Guid userId)
+    {
+        try
+        {
+            await _userSecurityAppService.UnlockAsync(new AdminUserSecurityActionInput { UserId = userId });
+            return LayuiResult.Ok("已解除锁定");
+        }
+        catch (UserFriendlyException ex)
+        {
+            return LayuiResult.Error(ex.Message);
+        }
+    }
+
+    /// <summary>重置两步验证（关闭并作废认证器密钥与恢复码）。</summary>
+    [HttpPost]
+    [IgnoreAntiforgeryToken]
+    [Authorize(IdentityPermissions.Users.Update)]
+    public async Task<LayuiResult> ResetTwoFactor(Guid userId)
+    {
+        try
+        {
+            await _userSecurityAppService.ResetTwoFactorAsync(new AdminUserSecurityActionInput { UserId = userId });
+            return LayuiResult.Ok("两步验证已重置");
+        }
+        catch (UserFriendlyException ex)
+        {
+            return LayuiResult.Error(ex.Message);
+        }
+    }
+
+    /// <summary>解绑用户的外部登录。</summary>
+    [HttpPost]
+    [IgnoreAntiforgeryToken]
+    [Authorize(IdentityPermissions.Users.Update)]
+    public async Task<LayuiResult> RemoveLogin(UserRemoveLoginInput input)
+    {
+        try
+        {
+            await _userSecurityAppService.RemoveLoginAsync(new AdminUserRemoveLoginInput
+            {
+                UserId = input.UserId,
+                LoginProvider = input.LoginProvider,
+                ProviderKey = input.ProviderKey
+            });
+            return LayuiResult.Ok("已解绑外部登录");
+        }
+        catch (UserFriendlyException ex)
+        {
+            return LayuiResult.Error(ex.Message);
+        }
+    }
+
+    /// <summary>整体保存用户自定义声明。</summary>
+    [HttpPost]
+    [IgnoreAntiforgeryToken]
+    [Authorize(IdentityPermissions.Users.Update)]
+    public async Task<LayuiResult> SaveClaims(UserSaveClaimsInput input)
+    {
+        try
+        {
+            List<AdminUserClaimDto> claims;
+            try
+            {
+                claims = System.Text.Json.JsonSerializer.Deserialize<List<AdminUserClaimDto>>(
+                             input.ClaimsJson ?? "[]",
+                             new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                         ?? new List<AdminUserClaimDto>();
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return LayuiResult.Error("声明数据格式不正确");
+            }
+
+            await _userSecurityAppService.UpdateClaimsAsync(new AdminUserUpdateClaimsInput
+            {
+                UserId = input.UserId,
+                Claims = claims
+            });
+
+            return LayuiResult.Ok("用户声明已保存");
+        }
+        catch (UserFriendlyException ex)
+        {
+            return LayuiResult.Error(ex.Message);
+        }
+    }
+
+    /// <summary>整体保存用户所属组织单元。</summary>
+    [HttpPost]
+    [IgnoreAntiforgeryToken]
+    [Authorize(IdentityPermissions.Users.Update)]
+    public async Task<LayuiResult> SaveOrganizationUnits(UserSaveOrganizationUnitsInput input)
+    {
+        try
+        {
+            var ids = (input.Ids ?? string.Empty)
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => Guid.TryParse(x, out var g) ? g : (Guid?)null)
+                .Where(x => x.HasValue)
+                .Select(x => x!.Value)
+                .ToList();
+
+            await _userSecurityAppService.UpdateOrganizationUnitsAsync(new AdminUserUpdateOrganizationUnitsInput
+            {
+                UserId = input.UserId,
+                OrganizationUnitIds = ids
+            });
+
+            return LayuiResult.Ok("组织单元归属已保存");
+        }
+        catch (UserFriendlyException ex)
+        {
+            return LayuiResult.Error(ex.Message);
+        }
+    }
+
+    /// <summary>注销用户某个会话。</summary>
+    [HttpPost]
+    [IgnoreAntiforgeryToken]
+    [Authorize(IdentityPermissions.Users.Update)]
+    public async Task<LayuiResult> RevokeSession(UserSessionActionInput input)
+    {
+        try
+        {
+            await _userSecurityAppService.RevokeSessionAsync(new AdminUserSessionActionInput
+            {
+                UserId = input.UserId,
+                SessionId = input.SessionId
+            });
+            return LayuiResult.Ok("会话已注销");
+        }
+        catch (UserFriendlyException ex)
+        {
+            return LayuiResult.Error(ex.Message);
+        }
+    }
+
+    /// <summary>注销用户全部会话。</summary>
+    [HttpPost]
+    [IgnoreAntiforgeryToken]
+    [Authorize(IdentityPermissions.Users.Update)]
+    public async Task<LayuiResult> RevokeAllSessions(Guid userId)
+    {
+        try
+        {
+            await _userSecurityAppService.RevokeAllSessionsAsync(new AdminUserSecurityActionInput { UserId = userId });
+            return LayuiResult.Ok("该用户的全部会话已注销");
+        }
+        catch (UserFriendlyException ex)
+        {
+            return LayuiResult.Error(ex.Message);
+        }
     }
 
     private async Task<LayuiResult> DeleteUsersAsync(IReadOnlyList<Guid> userIds)

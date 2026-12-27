@@ -13,7 +13,7 @@ namespace Admin.Test.SettingAndFeature;
 ///  - FR-2.1：ABP 内建 9 项邮件设置定义全部可解析，SmtpPassword 属性补齐（IsEncrypted=true / 不可见客户端）；
 ///  - FR-2.2：SmtpPassword 设置值加密落库（库内原始值≠明文），ISettingProvider 读回明文一致；
 ///  - FR-2.6：Admin.EnableChatConsole Feature 定义存在、默认 false、对客户端可见；
-///  - FR-2.5：21 项权限冻结断言（在 BaselineSmokeTests 中已有，本类不重复断言、不改变授权集合）。
+///  - FR-2.5：29 项权限冻结断言（原 21 项 + 任务调度 8 项，在 BaselineSmokeTests 中已有，本类不重复断言、不改变授权集合）。
 ///
 /// 全部断言基于每进程唯一的测试库（AdminTestBase），可重复执行。
 /// </summary>
@@ -157,8 +157,8 @@ public class SettingFeatureIntegrationTests : AdminTestBase
     }
 
     /// <summary>
-    /// 权限基线复查（FR-2.5）：本类未新增任何权限定义的前提下，
-    /// admin 的可见权限项总数仍为冻结基线 21（与 BaselineSmokeTests 同源口径的持续确认）。
+    /// 权限基线复查（FR-2.5）：admin 的可见权限项总数应为基线 43
+    /// （原 21 项 + 任务调度 8 项 + 平台自定义 14 项），与 BaselineSmokeTests 同源口径持续确认。
     /// </summary>
     [TestMethod]
     public async Task Permission_Items_Total_Should_Still_Match_Frozen_Baseline()
@@ -168,8 +168,8 @@ public class SettingFeatureIntegrationTests : AdminTestBase
         var totalCount = permissions.Groups.Sum(g => g.Permissions.Count);
 
         Assert.AreEqual(
-            21,
+            43,
             totalCount,
-            $"本期未新增权限定义，可见权限项总数应仍为 21，实际为 {totalCount}。");
+            $"可见权限项总数应为 43（任务调度 8 项 + 平台自定义 14 项），实际为 {totalCount}。");
     }
 }

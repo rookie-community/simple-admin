@@ -7,6 +7,11 @@ namespace Admin.Web.Models;
 /// </summary>
 public class BackgroundJobIndexViewModel
 {
+    /// <summary>是否可重试（对应 Admin.BackgroundJobs.Retry）。</summary>
+    public bool CanRetry { get; set; }
+
+    /// <summary>是否可删除（对应 Admin.BackgroundJobs.Delete）。</summary>
+    public bool CanDelete { get; set; }
 }
 
 /// <summary>作业队列查询输入（layui table 数据源）。</summary>

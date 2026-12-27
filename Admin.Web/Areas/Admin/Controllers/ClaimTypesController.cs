@@ -1,7 +1,9 @@
+using Admin.Permissions;
 using Admin.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Volo.Abp.AspNetCore.Mvc;
+using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.Identity;
 using Volo.Abp.Uow;
 
@@ -12,27 +14,35 @@ namespace Admin.Web.Areas.Admin.Controllers;
 /// 社区版不含 IIdentityClaimTypeAppService（Pro 能力），按架构裁决走「自研薄层 + 仓储直调」：
 /// IdentityClaimTypeManager 负责业务校验（名称唯一、静态声明禁改名/禁删），
 /// IIdentityClaimTypeRepository 负责持久化。
-/// 鉴权：复用 IdentityPermissions.Users.ManagePermissions（零新增权限定义）。
+/// 鉴权：使用平台自定义的 Admin.ClaimTypes 及其按钮级子权限。
 /// </summary>
 [Area("Admin")]
-[Authorize(IdentityPermissions.Users.ManagePermissions)]
+[Authorize(AdminPermissions.ClaimTypes)]
 public class ClaimTypesController : AbpController
 {
     private readonly IIdentityClaimTypeRepository _claimTypeRepository;
     private readonly IdentityClaimTypeManager _claimTypeManager;
+    private readonly IPermissionChecker _permissionChecker;
 
     public ClaimTypesController(
         IIdentityClaimTypeRepository claimTypeRepository,
-        IdentityClaimTypeManager claimTypeManager)
+        IdentityClaimTypeManager claimTypeManager,
+        IPermissionChecker permissionChecker)
     {
         _claimTypeRepository = claimTypeRepository;
         _claimTypeManager = claimTypeManager;
+        _permissionChecker = permissionChecker;
     }
 
     /// <summary>声明类型列表页。</summary>
-    public IActionResult Index()
+    public async Task<IActionResult> Index()
     {
-        return View(new ClaimTypeIndexViewModel { CanManage = true });
+        return View(new ClaimTypeIndexViewModel
+        {
+            CanCreate = await _permissionChecker.IsGrantedAsync(AdminPermissions.ClaimTypeActions.Create),
+            CanUpdate = await _permissionChecker.IsGrantedAsync(AdminPermissions.ClaimTypeActions.Update),
+            CanDelete = await _permissionChecker.IsGrantedAsync(AdminPermissions.ClaimTypeActions.Delete)
+        });
     }
 
     /// <summary>分页查询（layui table 数据源）。</summary>
@@ -65,6 +75,7 @@ public class ClaimTypesController : AbpController
 
     /// <summary>新增声明类型表单页。</summary>
     [HttpGet]
+    [Authorize(AdminPermissions.ClaimTypeActions.Create)]
     public IActionResult Create()
     {
         return View(new ClaimTypeFormDto());
@@ -72,6 +83,7 @@ public class ClaimTypesController : AbpController
 
     /// <summary>编辑声明类型表单页。</summary>
     [HttpGet]
+    [Authorize(AdminPermissions.ClaimTypeActions.Update)]
     public async Task<IActionResult> Edit(Guid id)
     {
         var claimType = await _claimTypeRepository.GetAsync(id);
@@ -94,6 +106,7 @@ public class ClaimTypesController : AbpController
     [HttpPost]
     [UnitOfWork]
     [IgnoreAntiforgeryToken]
+    [Authorize(AdminPermissions.ClaimTypeActions.Create)]
     public async Task<LayuiResult> Create(ClaimTypeSaveInput input)
     {
         var name = Normalize(input.Name);
@@ -124,6 +137,7 @@ public class ClaimTypesController : AbpController
     [HttpPost]
     [UnitOfWork]
     [IgnoreAntiforgeryToken]
+    [Authorize(AdminPermissions.ClaimTypeActions.Update)]
     public async Task<LayuiResult> Update(ClaimTypeSaveInput input)
     {
         if (!input.Id.HasValue)
@@ -149,6 +163,7 @@ public class ClaimTypesController : AbpController
     [HttpPost]
     [UnitOfWork]
     [IgnoreAntiforgeryToken]
+    [Authorize(AdminPermissions.ClaimTypeActions.Delete)]
     public async Task<LayuiResult> Delete(Guid id)
     {
         var claimType = await _claimTypeRepository.GetAsync(id);

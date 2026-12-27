@@ -1,0 +1,69 @@
+﻿<Window
+    x:Class="Admin.Desktop.View.Tenants.TenantFeatureView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:hc="https://handyorg.github.io/handycontrol"
+    xmlns:local="clr-namespace:Admin.Desktop.View.Tenants"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:viewmodel="clr-namespace:Admin.Desktop.ViewModel.Tenants"
+    Title="{Binding Title}"
+    Width="520"
+    Height="560"
+    d:DataContext="{d:DesignInstance Type=viewmodel:TenantFeatureVM}"
+    hc:Dialog.Token="{Binding DialogContainerToken}"
+    Background="{DynamicResource RegionBrush}"
+    WindowStartupLocation="CenterScreen"
+    mc:Ignorable="d">
+    <hc:DialogContainer>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="50" />
+            </Grid.RowDefinitions>
+            <TextBlock
+                Grid.Row="0"
+                Margin="12,12,12,4"
+                Foreground="Gray"
+                TextWrapping="Wrap"
+                Text="勾选表示对当前租户开通该功能（未勾选 = 关闭，回落到功能默认值）。" />
+            <hc:ScrollViewer
+                Grid.Row="1"
+                Margin="12,4,12,0"
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Features}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}">
+                                <TextBlock>
+                                    <Run Text="{Binding DisplayName}" />
+                                    <Run Foreground="Gray" Text="{Binding GroupName, StringFormat=（{0}）}" />
+                                </TextBlock>
+                            </CheckBox>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </hc:ScrollViewer>
+            <hc:UniformSpacingPanel
+                Grid.Row="2"
+                Margin="0,0,20,0"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="10">
+                <Button
+                    hc:IconElement.Geometry="{StaticResource SaveGeometry}"
+                    Command="{Binding SaveCommand}"
+                    Content="{x:Static hc:Lang.Confirm}"
+                    Style="{StaticResource ButtonPrimary}" />
+                <Button
+                    hc:IconElement.Geometry="{StaticResource CloseGeometry}"
+                    Command="{Binding CloseCommand}"
+                    Content="{x:Static hc:Lang.Cancel}"
+                    Style="{StaticResource ButtonDefault}" />
+            </hc:UniformSpacingPanel>
+        </Grid>
+    </hc:DialogContainer>
+</Window>

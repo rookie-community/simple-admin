@@ -1,8 +1,10 @@
-using Admin.Localization;
+﻿using Admin.Localization;
+using Admin.Permissions;
 using Microsoft.Extensions.Localization;
 using Volo.Abp.FeatureManagement;
 using Volo.Abp.Identity;
 using Volo.Abp.SettingManagement;
+using Volo.Abp.TenantManagement;
 using Volo.Abp.UI.Navigation;
 
 namespace Admin.Web.Menus;
@@ -54,33 +56,37 @@ public class AdminMainMenuContributor : IMenuContributor
                     localizer["Menu:Users"],
                     url: "/Admin/Users",
                     icon: "layui-icon-user",
-                    order: 1))
+                    order: 1,
+                    requiredPermissionName: IdentityPermissions.Users.Default))
             .AddItem(new ApplicationMenuItem(
                     "System.Roles",
                     localizer["Menu:Roles"],
                     url: "/Admin/Roles",
                     icon: "layui-icon-auz",
-                    order: 2))
+                    order: 2,
+                    requiredPermissionName: IdentityPermissions.Roles.Default))
             .AddItem(new ApplicationMenuItem(
                     "System.OrganizationUnits",
                     localizer["Menu:OrganizationUnits"],
                     url: "/Admin/OrganizationUnits",
                     icon: "layui-icon-group",
-                    order: 3))
+                    order: 3,
+                    requiredPermissionName: AdminPermissions.OrganizationUnits))
             // 权限配置不再单独设菜单：角色管理 / 用户管理的行内「权限」按钮直接打开权限树
             .AddItem(new ApplicationMenuItem(
                     "System.ClaimTypes",
                     localizer["Menu:ClaimTypes"],
                     url: "/Admin/ClaimTypes",
                     icon: "layui-icon-tabs",
-                    order: 5,
-                    requiredPermissionName: IdentityPermissions.Users.ManagePermissions))
+                    order: 4,
+                    requiredPermissionName: AdminPermissions.ClaimTypes))
             .AddItem(new ApplicationMenuItem(
                     "System.Tenants",
                     localizer["Menu:Tenants"],
                     url: "/Admin/Tenants",
                     icon: "layui-icon-website",
-                    order: 5))
+                    order: 5,
+                    requiredPermissionName: TenantManagementPermissions.Tenants.Default))
             // 设置管理（C-1：复用 SettingManagement.Emailing 权限显隐，零新增权限定义）
             .AddItem(new ApplicationMenuItem(
                     "System.Settings",
@@ -111,15 +117,16 @@ public class AdminMainMenuContributor : IMenuContributor
                 localizer["Menu:AuditLogs"],
                 url: "/Admin/AuditLogs",
                 icon: "layui-icon-log",
-                order: 1))
-            // 安全日志（Identity 登录/注销等安全事件；复用 Users.Default 权限显隐，零新增权限定义）
+                order: 1,
+                requiredPermissionName: AdminPermissions.AuditLogs))
+            // 安全日志（Identity 登录/注销等安全事件；平台自定义权限）
             .AddItem(new ApplicationMenuItem(
                 "Logs.SecurityLogs",
                 localizer["Menu:SecurityLogs"],
                 url: "/Admin/SecurityLogs",
                 icon: "layui-icon-vercode",
                 order: 2,
-                requiredPermissionName: IdentityPermissions.Users.Default))
+                requiredPermissionName: AdminPermissions.SecurityLogs))
         );
 
         // 任务调度
@@ -134,15 +141,16 @@ public class AdminMainMenuContributor : IMenuContributor
                 localizer["Menu:ScheduledJobs"],
                 url: "/Admin/Jobs",
                 icon: "layui-icon-time",
-                order: 1))
-            // 作业队列（B.1：AbpBackgroundJobs 表的队列管理；BackgroundJobsController 与 JobsController
-            // 同款 [Authorize]，零新增权限定义）
+                order: 1,
+                requiredPermissionName: AdminPermissions.Scheduler))
+            // 作业队列（AbpBackgroundJobs 表的队列管理；平台自定义权限）
             .AddItem(new ApplicationMenuItem(
                 "Jobs.BackgroundJobs",
                 localizer["Menu:BackgroundJobs"],
                 url: "/Admin/BackgroundJobs",
                 icon: "layui-icon-refresh",
-                order: 2))
+                order: 2,
+                requiredPermissionName: AdminPermissions.BackgroundJobs))
         );
     }
 }

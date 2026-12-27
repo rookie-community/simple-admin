@@ -1,9 +1,10 @@
-@model List<Admin.Web.Models.LinkedAccountViewModel>
+@model LinkedAccountsViewModel
 @{
     ViewData["Title"] = "账户关联";
     Layout = null;
 
     var area = new { area = "Admin" };
+    var linkReturnUrl = Url.Action("LinkedAccounts", "MyProfile", new { area = "Admin" });
 }
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -19,15 +20,85 @@
 </head>
 <body class="layui-fluid">
 
+    @if (!string.IsNullOrWhiteSpace(Model.Message))
+    {
+        <div class="layui-card" style="margin-bottom:10px;">
+            <div class="layui-card-body" style="padding:10px 15px;color:#8a6d3b;background:#fffbe6;border-left:4px solid #ffb800;">
+                @Model.Message
+            </div>
+        </div>
+    }
+
+    <div class="layui-card">
+        <div class="layui-card-header">第三方帐号绑定</div>
+        <div class="layui-card-body">
+            <div class="layui-word-aux" style="margin-bottom:10px;">
+                绑定后可使用第三方帐号登录本系统。解绑时至少需保留一种登录方式（本地密码或其它第三方帐号）。
+            </div>
+
+            <table class="layui-table" lay-size="sm">
+                <colgroup>
+                    <col width="200" />
+                    <col />
+                    <col width="110" />
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th>提供程序</th>
+                        <th>外部帐号标识</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.ExternalLogins.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="3" style="text-align:center;" class="layui-word-aux">尚未绑定任何第三方帐号</td>
+                        </tr>
+                    }
+                    @foreach (var login in Model.ExternalLogins)
+                    {
+                        <tr>
+                            <td>@login.ProviderDisplayName</td>
+                            <td>@login.ProviderKey</td>
+                            <td>
+                                <button type="button" class="layui-btn layui-btn-xs layui-btn-danger js-unbind"
+                                        data-provider="@login.LoginProvider" data-key="@login.ProviderKey">
+                                    解绑
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            @if (Model.Providers.Count > 0)
+            {
+                <div style="margin-top:10px;">
+                    <span class="layui-word-aux" style="margin-right:8px;">绑定新帐号：</span>
+                    @foreach (var p in Model.Providers)
+                    {
+                        <a class="layui-btn layui-btn-sm layui-btn-normal"
+                           href="@Url.Action("ExternalLogin", "Account", new { provider = p.Name, mode = "link", returnUrl = linkReturnUrl })">
+                            绑定 @p.DisplayName
+                        </a>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="layui-word-aux layui-font-12" style="margin-top:10px;">
+                    当前未启用任何第三方登录方式（在站点配置 ExternalProviders 中填写 ClientId/ClientSecret 并启用后可用）。
+                </div>
+            }
+        </div>
+    </div>
+
     <div class="layui-card">
         <div class="layui-card-header">我的关联账户</div>
         <div class="layui-card-body">
             <div class="layui-word-aux" style="margin-bottom:10px;">
                 关联账户可以在登录后快速切换身份。解除关联不影响对方账户本身。
-                @if (Model.Count == 0)
-                {
-                    <text>当前没有关联账户。</text>
-                }
             </div>
 
             <table class="layui-table" lay-size="sm">
@@ -46,13 +117,13 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @if (Model.Count == 0)
+                    @if (Model.Accounts.Count == 0)
                     {
                         <tr>
                             <td colspan="4" style="text-align:center;" class="layui-word-aux">暂无关联账户</td>
                         </tr>
                     }
-                    @foreach (var item in Model)
+                    @foreach (var item in Model.Accounts)
                     {
                         <tr>
                             <td>@item.UserName</td>
@@ -91,6 +162,29 @@
             var $ = layui.$;
             var layer = layui.layer;
             var admin = layui.admin;
+
+            // 解绑第三方帐号
+            $(document).on('click', '.js-unbind', function () {
+                var provider = $(this).data('provider');
+                var key = $(this).data('key');
+                layer.confirm('确定解绑该第三方帐号？', { icon: 3, title: '提示' }, function (index) {
+                    layer.close(index);
+                    var loading = layer.load(2, { shade: 0.1 });
+                    admin.req({
+                        url: '@Url.Action("RemoveExternalLogin", "MyProfile", area)',
+                        type: 'POST',
+                        data: { LoginProvider: provider, ProviderKey: key },
+                        done: function (res) {
+                            layer.msg((res && res.msg) || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                                location.reload();
+                            });
+                        },
+                        complete: function () {
+                            layer.close(loading);
+                        }
+                    });
+                });
+            });
 
             $(document).on('click', '[data-userid]', function () {
                 var userId = $(this).data('userid');

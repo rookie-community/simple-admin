@@ -4,7 +4,9 @@
     Layout = null;
 
     var area = new { area = "Admin" };
-    var canManage = Model.CanManage;
+    var canCreate = Model.CanCreate;
+    var canUpdate = Model.CanUpdate;
+    var canDelete = Model.CanDelete;
 }
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -48,33 +50,31 @@
 
     <script type="text/html" id="claimTypeToolbar">
         <div class="layui-btn-container">
-            @if (canManage)
+            @if (canCreate)
             {
                 <button type="button" class="layui-btn layui-btn-sm" data-type="create">
                     <i class="layui-icon layui-icon-add-1"></i> 新增
                 </button>
             }
-            <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" data-type="reload">
-                <i class="layui-icon layui-icon-refresh-3"></i> 刷新
-            </button>
         </div>
     </script>
 
     <script type="text/html" id="claimTypeRowToolbar">
-        @if (canManage)
+        @if (canUpdate)
         {
             <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="edit">
                 <i class="layui-icon layui-icon-edit"></i> 编辑
             </a>
+        }
+        @if (canDelete)
+        {
             <a class="layui-btn layui-btn-xs layui-btn-danger {{ d.isStatic ? 'layui-btn-disabled' : '' }}" lay-event="delete">
                 <i class="layui-icon layui-icon-delete"></i> 删除
             </a>
         }
-        else
+        @if (!canUpdate && !canDelete)
         {
-            <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="edit">
-                <i class="layui-icon layui-icon-form"></i> 详情
-            </a>
+            <span class="layui-word-aux">无操作权限</span>
         }
     </script>
 
@@ -94,7 +94,7 @@
             var admin = layui.admin;
             var form = layui.form;
 
-            var canManage = @((canManage ? "true" : "false"));
+            var canCreate = @((canCreate ? "true" : "false"));
             function escapeHtml(value) {
                 return String(value === null || value === undefined ? '' : value)
                     .replace(/&/g, '&amp;')
@@ -117,7 +117,13 @@
                 url: urls.list,
                 method: 'get',
                 toolbar: '#claimTypeToolbar',
-                defaultToolbar: ['filter'],
+                // 右侧工具栏：筛选列 / 导出 / 打印 三个默认图标 + 刷新
+                defaultToolbar: [
+                    'filter',
+                    'exports',
+                    'print',
+                    { layEvent: 'refresh', icon: 'layui-icon-refresh-3', title: '刷新' }
+                ],
                 // layui 的 'full-N' 表示「视口高度 - N」，N 取表格顶部到视口顶部的距离加底部留白 45
                 height: 'full-' + (Math.ceil($('#claimTypeTable').offset().top) + 45),
                 page: true,
@@ -139,8 +145,10 @@
                 return false;
             });
 
-            function openForm(title, url) {
+            // 新增 / 编辑弹层：表单页为独立 iframe，按钮条由列表页配置，点「保存」时触发子页隐藏的提交按钮
+            function openForm(layerId, title, url) {
                 layer.open({
+                    id: layerId,
                     type: 2,
                     title: title,
                     content: url,
@@ -151,9 +159,9 @@
                         window.dialogResult = false;
 
                         // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                        var iframe = layero.find('iframe')[0];
-                        var submitBtn = iframe && iframe.contentWindow
-                            ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                        var iframeWin = window[layero.find('iframe')[0]['name']];
+                        var submitBtn = iframeWin && iframeWin.document
+                            ? iframeWin.document.getElementById('claimTypeFormSubmit')
                             : null;
 
                         if (submitBtn) {
@@ -172,11 +180,20 @@
                 });
             }
 
+            // 右侧工具栏的默认图标（筛选列 / 导出 / 打印）由 layui 内置处理，自定义的刷新在这里接管
+            table.on('toolbar(claimTypeTable)', function (obj) {
+                if (obj.event === 'refresh') {
+                    tableIns.reload();
+                }
+            });
+
             table.on('tool(claimTypeTable)', function (obj) {
                 var data = obj.data;
 
                 if (obj.event === 'edit') {
-                    openForm(data.isStatic ? '内置声明（仅查看）' : '编辑声明类型', urls.edit + '?id=' + encodeURIComponent(data.id));
+                    openForm('claimTypeEditLayer',
+                        data.isStatic ? '内置声明（仅查看）' : '编辑声明类型',
+                        urls.edit + '?id=' + encodeURIComponent(data.id));
                 } else if (obj.event === 'delete') {
                     if (data.isStatic) {
                         layui.layer.msg('内置声明类型不可删除', { icon: 2 });
@@ -208,14 +225,12 @@
             $(document).on('click', '[data-type]', function () {
                 var type = $(this).data('type');
 
-                if (type === 'reload') {
-                    tableIns.reload();
-                } else if (type === 'reset') {
+                if (type === 'reset') {
                     $('#claimTypeTable').closest('.layui-card').find('input, select').val('');
                     form.render('select');
                     tableIns.reload({ where: {}, page: { curr: 1 } });
-                } else if (type === 'create' && canManage) {
-                    openForm('新增声明类型', urls.create);
+                } else if (type === 'create' && canCreate) {
+                    openForm('claimTypeCreateLayer', '新增声明类型', urls.create);
                 }
             });
         });

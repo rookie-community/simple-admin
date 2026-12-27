@@ -3,6 +3,9 @@ using Admin.Localization;
 using Admin.MultiTenancy;
 using Admin.Web.Filters;
 using Admin.Web.HealthChecks;
+using Microsoft.AspNetCore.Authentication.Facebook;
+using Microsoft.AspNetCore.Authentication.Google;
+using Microsoft.AspNetCore.Authentication.MicrosoftAccount;
 using Admin.Web.Identity;
 using Admin.Web.Menus;
 using Admin.Web.Theming;
@@ -134,6 +137,7 @@ namespace Admin.Web
             ConfigureUrls(configuration);
             ConfigureHealthChecks(context);
             ConfigureAuthentication(context);
+            ConfigureExternalProviders(context, configuration);
             ConfigureAuditing();
             ConfigureTenantResolution();
             ConfigureVirtualFileSystem(hostingEnvironment);
@@ -176,6 +180,51 @@ namespace Admin.Web
             {
                 options.Applications["MVC"].RootUrl = configuration["App:SelfUrl"];
             });
+        }
+
+        private void ConfigureExternalProviders(ServiceConfigurationContext context, IConfiguration configuration)
+        {
+            // 第三方登录：按配置动态注册（默认全部关闭，填写 ClientId/ClientSecret 并 Enabled=true 后生效）
+            context.Services.Configure<ExternalProvidersOptions>(configuration.GetSection("ExternalProviders"));
+
+            var options = configuration.GetSection("ExternalProviders").Get<ExternalProvidersOptions>() ?? new ExternalProvidersOptions();
+            var enabledProviders = options.GetEnabledProviders().ToList();
+            if (enabledProviders.Count == 0)
+            {
+                return;
+            }
+
+            var authenticationBuilder = context.Services.AddAuthentication();
+            foreach (var provider in enabledProviders)
+            {
+                switch (ExternalProvidersOptions.NormalizeName(provider.Name))
+                {
+                    case "Google":
+                        authenticationBuilder.AddGoogle(o =>
+                        {
+                            o.ClientId = provider.ClientId;
+                            o.ClientSecret = provider.ClientSecret;
+                            o.SignInScheme = Microsoft.AspNetCore.Identity.IdentityConstants.ExternalScheme;
+                        });
+                        break;
+                    case "Microsoft":
+                        authenticationBuilder.AddMicrosoftAccount(o =>
+                        {
+                            o.ClientId = provider.ClientId;
+                            o.ClientSecret = provider.ClientSecret;
+                            o.SignInScheme = Microsoft.AspNetCore.Identity.IdentityConstants.ExternalScheme;
+                        });
+                        break;
+                    case "Facebook":
+                        authenticationBuilder.AddFacebook(o =>
+                        {
+                            o.AppId = provider.ClientId;
+                            o.AppSecret = provider.ClientSecret;
+                            o.SignInScheme = Microsoft.AspNetCore.Identity.IdentityConstants.ExternalScheme;
+                        });
+                        break;
+                }
+            }
         }
 
         private void ConfigureAuthentication(ServiceConfigurationContext context)

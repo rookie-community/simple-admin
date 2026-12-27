@@ -1,8 +1,10 @@
+using Admin.Permissions;
 using Admin.OrganizationUnits;
 using Admin.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Volo.Abp.AspNetCore.Mvc;
+using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.Identity;
 
 namespace Admin.Web.Areas.Admin.Controllers;
@@ -13,19 +15,29 @@ namespace Admin.Web.Areas.Admin.Controllers;
 /// 右侧是所选机构下的成员与角色两张表；所有编辑动作都以 iframe 弹层 + 独立表单页完成。
 /// </summary>
 [Area("Admin")]
-[Authorize]
+[Authorize(AdminPermissions.OrganizationUnits)]
 public class OrganizationUnitsController : AbpController
 {
     private readonly IOrganizationUnitAppService _organizationUnitAppService;
+    private readonly IPermissionChecker _permissionChecker;
 
-    public OrganizationUnitsController(IOrganizationUnitAppService organizationUnitAppService)
+    public OrganizationUnitsController(
+        IOrganizationUnitAppService organizationUnitAppService,
+        IPermissionChecker permissionChecker)
     {
         _organizationUnitAppService = organizationUnitAppService;
+        _permissionChecker = permissionChecker;
     }
 
-    public IActionResult Index()
+    public async Task<IActionResult> Index()
     {
-        return View();
+        return View(new OrganizationUnitIndexViewModel
+        {
+            CanCreate = await _permissionChecker.IsGrantedAsync(AdminPermissions.OrganizationUnitActions.Create),
+            CanUpdate = await _permissionChecker.IsGrantedAsync(AdminPermissions.OrganizationUnitActions.Update),
+            CanDelete = await _permissionChecker.IsGrantedAsync(AdminPermissions.OrganizationUnitActions.Delete),
+            CanManageMembers = await _permissionChecker.IsGrantedAsync(AdminPermissions.OrganizationUnitActions.ManageMembers)
+        });
     }
 
     /// <summary>机构树数据（供左侧 layui tree 渲染）。</summary>
@@ -61,6 +73,7 @@ public class OrganizationUnitsController : AbpController
 
     /// <summary>新增机构表单页；parentId 为左侧树上当前选中的节点（可作为默认上级）。</summary>
     [HttpGet]
+    [Authorize(AdminPermissions.OrganizationUnitActions.Create)]
     public async Task<IActionResult> Create(Guid? parentId = null)
     {
         var model = new OrganizationUnitFormDto
@@ -75,6 +88,7 @@ public class OrganizationUnitsController : AbpController
 
     /// <summary>编辑机构表单页。</summary>
     [HttpGet]
+    [Authorize(AdminPermissions.OrganizationUnitActions.Update)]
     public async Task<IActionResult> Edit(Guid id)
     {
         var organizationUnit = await _organizationUnitAppService.GetAsync(id);
@@ -94,6 +108,7 @@ public class OrganizationUnitsController : AbpController
 
     /// <summary>添加成员 / 角色的选择页。</summary>
     [HttpGet]
+    [Authorize(AdminPermissions.OrganizationUnitActions.ManageMembers)]
     public async Task<IActionResult> Picker(Guid id, string mode = OrganizationUnitPickerMode.Users, string? filter = null)
     {
         var organizationUnit = await _organizationUnitAppService.GetAsync(id);
@@ -115,6 +130,7 @@ public class OrganizationUnitsController : AbpController
     /// <summary>新增机构。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(AdminPermissions.OrganizationUnitActions.Create)]
     public async Task<LayuiResult> Create(OrganizationUnitSaveInput input)
     {
         var created = await _organizationUnitAppService.CreateAsync(new CreateOrganizationUnitInput
@@ -129,6 +145,7 @@ public class OrganizationUnitsController : AbpController
     /// <summary>编辑机构（改名 / 调整上级）。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(AdminPermissions.OrganizationUnitActions.Update)]
     public async Task<LayuiResult> Update(OrganizationUnitSaveInput input)
     {
         if (!input.Id.HasValue)
@@ -149,6 +166,7 @@ public class OrganizationUnitsController : AbpController
     /// <summary>删除机构（其下子机构会一并删除）。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(AdminPermissions.OrganizationUnitActions.Delete)]
     public async Task<LayuiResult> Delete(Guid id)
     {
         if (id == Guid.Empty)
@@ -164,6 +182,7 @@ public class OrganizationUnitsController : AbpController
     /// <summary>批量把选中的成员 / 角色加入机构。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(AdminPermissions.OrganizationUnitActions.ManageMembers)]
     public async Task<LayuiResult> AddMembers(OrganizationUnitMemberActionInput input)
     {
         if (input.Ids is null || input.Ids.Length == 0)
@@ -190,6 +209,7 @@ public class OrganizationUnitsController : AbpController
     /// <summary>批量移除机构下的成员 / 角色。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(AdminPermissions.OrganizationUnitActions.ManageMembers)]
     public async Task<LayuiResult> RemoveMembers(OrganizationUnitMemberActionInput input)
     {
         if (input.Ids is null || input.Ids.Length == 0)

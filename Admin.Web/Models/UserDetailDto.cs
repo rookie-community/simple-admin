@@ -1,3 +1,5 @@
+using Admin.Security;
+
 namespace Admin.Web.Models;
 
 /// <summary>
@@ -5,6 +7,9 @@ namespace Admin.Web.Models;
 /// </summary>
 public class UserDetailDto
 {
+    /// <summary>当前登录用户是否具备 Users.Update（决定详情页安全设置里的写操作按钮是否展示）。</summary>
+    public bool CanUpdate { get; set; }
+
     public Guid Id { get; set; }
 
     public string UserName { get; set; } = string.Empty;
@@ -37,4 +42,7 @@ public class UserDetailDto
 
     /// <summary>已分配的角色名。</summary>
     public List<string> RoleNames { get; set; } = new();
+
+    /// <summary>安全扩展信息（声明 / 外部登录 / 会话 / 组织单元 / 锁定与两步验证状态）。</summary>
+    public AdminUserSecurityInfoDto Security { get; set; } = new();
 }

@@ -96,6 +96,12 @@
                         Content="{ex:Lang Key={x:Static langs:LangKeys.Login}}"
                         IsChecked="{Binding IsUploading, Mode=TwoWay}"
                         Style="{StaticResource ToggleButtonLoadingPrimary}" />
+
+                    <TextBlock HorizontalAlignment="Center" FontSize="12">
+                        <Hyperlink Command="{Binding OpenVerifyEmailCommand}">
+                            <Run Text="邮箱未验证？点此验证邮箱" />
+                        </Hyperlink>
+                    </TextBlock>
                 </hc:UniformSpacingPanel>
             </hc:SimpleStackPanel>
             <TextBlock

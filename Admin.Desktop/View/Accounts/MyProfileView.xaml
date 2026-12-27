@@ -110,6 +110,287 @@
                     </hc:UniformSpacingPanel>
                 </hc:UniformSpacingPanel>
             </TabItem>
+
+            <!-- 安全中心：邮箱/手机确认 + 偏好设置 -->
+            <TabItem Header="安全中心">
+                <hc:ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <hc:UniformSpacingPanel
+                        Margin="10"
+                        Orientation="Vertical"
+                        Spacing="12">
+                        <TextBlock FontWeight="Bold" Text="邮箱确认" />
+                        <TextBlock>
+                            <Run Text="当前邮箱：" />
+                            <Run Text="{Binding SecurityInfo.Email, TargetNullValue='(未填写)'}" />
+                            <Run Text="　状态：" />
+                            <Run FontWeight="Bold" Text="{Binding EmailStatusText}" />
+                        </TextBlock>
+                        <hc:UniformSpacingPanel Spacing="10">
+                            <hc:TextBox
+                                Width="180"
+                                hc:InfoElement.Placeholder="6 位验证码"
+                                MaxLength="6"
+                                Text="{Binding EmailCode, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Command="{Binding SendEmailCodeCommand}" Content="发送验证码" />
+                            <Button
+                                Command="{Binding ConfirmEmailCommand}"
+                                Content="确认邮箱"
+                                Style="{StaticResource ButtonPrimary}" />
+                        </hc:UniformSpacingPanel>
+
+                        <hc:Divider />
+
+                        <TextBlock FontWeight="Bold" Text="手机号确认" />
+                        <TextBlock>
+                            <Run Text="当前手机：" />
+                            <Run Text="{Binding SecurityInfo.PhoneNumber, TargetNullValue='(未填写)'}" />
+                            <Run Text="　状态：" />
+                            <Run FontWeight="Bold" Text="{Binding PhoneStatusText}" />
+                        </TextBlock>
+                        <hc:UniformSpacingPanel Spacing="10">
+                            <hc:TextBox
+                                Width="180"
+                                hc:InfoElement.Placeholder="6 位验证码"
+                                MaxLength="6"
+                                Text="{Binding PhoneCode, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Command="{Binding SendPhoneCodeCommand}" Content="发送验证码" />
+                            <Button
+                                Command="{Binding ConfirmPhoneCommand}"
+                                Content="确认手机号"
+                                Style="{StaticResource ButtonPrimary}" />
+                        </hc:UniformSpacingPanel>
+                        <TextBlock
+                            Foreground="Gray"
+                            Text="未接入短信服务商时，验证码会输出到服务端日志（仅开发/演示环境）。" />
+
+                        <hc:Divider />
+
+                        <TextBlock FontWeight="Bold" Text="偏好设置（个人级）" />
+                        <hc:ComboBox
+                            hc:InfoElement.Title="时区"
+                            hc:InfoElement.TitlePlacement="Left"
+                            DisplayMemberPath="DisplayName"
+                            ItemsSource="{Binding TimeZones}"
+                            SelectedItem="{Binding SelectedTimeZone}" />
+                        <hc:ComboBox
+                            hc:InfoElement.Title="界面语言"
+                            hc:InfoElement.TitlePlacement="Left"
+                            DisplayMemberPath="DisplayName"
+                            ItemsSource="{Binding Languages}"
+                            SelectedItem="{Binding SelectedLanguage}" />
+                        <TextBlock
+                            Foreground="Gray"
+                            TextWrapping="Wrap"
+                            Text="时区与界面语言保存为用户级设置（只影响当前帐号在服务端的本地化输出，例如时间显示、邮件模板语言）。" />
+                        <Button
+                            hc:IconElement.Geometry="{StaticResource SaveGeometry}"
+                            Command="{Binding SavePreferencesCommand}"
+                            Content="保存偏好设置"
+                            Style="{StaticResource ButtonPrimary}" />
+                    </hc:UniformSpacingPanel>
+                </hc:ScrollViewer>
+            </TabItem>
+
+            <!-- 两步验证 -->
+            <TabItem Header="两步验证">
+                <hc:ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <hc:UniformSpacingPanel
+                        Margin="10"
+                        Orientation="Vertical"
+                        Spacing="12">
+                        <TextBlock>
+                            <Run Text="当前状态：" />
+                            <Run FontWeight="Bold" Text="{Binding TwoFactorStatusText}" />
+                        </TextBlock>
+
+                        <TextBlock FontWeight="Bold" Text="1. 生成认证器密钥" />
+                        <hc:UniformSpacingPanel Spacing="10">
+                            <Button Command="{Binding SetupTwoFactorCommand}" Content="生成 / 查看密钥" />
+                        </hc:UniformSpacingPanel>
+                        <TextBlock TextWrapping="Wrap">
+                            <Run Text="密钥（SharedKey）：" />
+                            <Run FontWeight="Bold" Text="{Binding TwoFactorSetup.SharedKey}" />
+                        </TextBlock>
+                        <TextBlock TextWrapping="Wrap">
+                            <Run Text="otpauth 地址（可复制到认证器应用）：" />
+                            <Run Text="{Binding TwoFactorSetup.OtpauthUri}" />
+                        </TextBlock>
+
+                        <hc:Divider />
+
+                        <TextBlock FontWeight="Bold" Text="2. 用认证器动态码启用" />
+                        <hc:UniformSpacingPanel Spacing="10">
+                            <hc:TextBox
+                                Width="180"
+                                hc:InfoElement.Placeholder="6 位动态码"
+                                MaxLength="6"
+                                Text="{Binding TwoFactorCode, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button
+                                Command="{Binding EnableTwoFactorCommand}"
+                                Content="启用两步验证"
+                                Style="{StaticResource ButtonPrimary}" />
+                        </hc:UniformSpacingPanel>
+
+                        <TextBlock FontWeight="Bold" Text="恢复码（启用时显示一次，请离线妥善保存）" />
+                        <TextBox
+                            Height="90"
+                            AcceptsReturn="True"
+                            IsReadOnly="True"
+                            Text="{Binding RecoveryCodesText, Mode=OneWay}"
+                            TextWrapping="Wrap" />
+
+                        <hc:Divider />
+
+                        <TextBlock FontWeight="Bold" Text="3. 关闭两步验证" />
+                        <hc:PasswordBox
+                            hc:InfoElement.Placeholder="当前密码（未设置密码的帐号可留空）"
+                            hc:InfoElement.ShowClearButton="True"
+                            hc:InfoElement.Title="当前密码"
+                            hc:InfoElement.TitlePlacement="Top"
+                            IsSafeEnabled="False"
+                            ShowEyeButton="True"
+                            UnsafePassword="{Binding DisableTwoFactorPassword}" />
+                        <Button
+                            Command="{Binding DisableTwoFactorCommand}"
+                            Content="关闭两步验证"
+                            Style="{StaticResource ButtonDanger}" />
+                    </hc:UniformSpacingPanel>
+                </hc:ScrollViewer>
+            </TabItem>
+
+            <!-- 我的登录会话 -->
+            <TabItem Header="登录会话">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <hc:UniformSpacingPanel
+                        Grid.Row="0"
+                        Margin="0,0,0,8"
+                        Spacing="10">
+                        <Button
+                            hc:IconElement.Geometry="{StaticResource RotateLeftGeometry}"
+                            Command="{Binding RefreshSessionsCommand}"
+                            Content="刷新" />
+                        <Button
+                            Command="{Binding RevokeOtherSessionsCommand}"
+                            Content="注销其他全部会话"
+                            Style="{StaticResource ButtonDanger}" />
+                    </hc:UniformSpacingPanel>
+                    <DataGrid
+                        Grid.Row="1"
+                        AutoGenerateColumns="False"
+                        CanUserAddRows="False"
+                        HeadersVisibility="Column"
+                        IsReadOnly="True"
+                        ItemsSource="{Binding Sessions}"
+                        Style="{StaticResource DataGrid.Small}">
+                        <DataGrid.Columns>
+                            <DataGridCheckBoxColumn Binding="{Binding IsCurrent}" Header="当前" />
+                            <DataGridTextColumn Binding="{Binding Device}" Header="设备" />
+                            <DataGridTextColumn Binding="{Binding ClientId}" Header="客户端" />
+                            <DataGridTextColumn Binding="{Binding IpAddresses}" Header="IP" />
+                            <DataGridTextColumn Binding="{Binding SignedIn, StringFormat={}{0:yyyy/MM/dd HH:mm:ss}}" Header="登录时间" />
+                            <DataGridTextColumn Binding="{Binding LastAccessed, StringFormat={}{0:yyyy/MM/dd HH:mm:ss}}" Header="最后访问" />
+                            <DataGridTemplateColumn Width="90" Header="操作">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button
+                                            Command="{Binding DataContext.RevokeSessionCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                            CommandParameter="{Binding}"
+                                            Content="注销"
+                                            Style="{StaticResource ButtonDanger.Small}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- 我的安全日志 -->
+            <TabItem Header="安全日志">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <hc:UniformSpacingPanel
+                        Grid.Row="0"
+                        Margin="0,0,0,8"
+                        Spacing="10">
+                        <Button
+                            hc:IconElement.Geometry="{StaticResource RotateLeftGeometry}"
+                            Command="{Binding RefreshLogsCommand}"
+                            Content="刷新（最近 50 条）" />
+                    </hc:UniformSpacingPanel>
+                    <DataGrid
+                        Grid.Row="1"
+                        AutoGenerateColumns="False"
+                        CanUserAddRows="False"
+                        HeadersVisibility="Column"
+                        IsReadOnly="True"
+                        ItemsSource="{Binding Logs}"
+                        Style="{StaticResource DataGrid.Small}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Binding="{Binding CreationTime, StringFormat={}{0:yyyy/MM/dd HH:mm:ss}}" Header="时间" />
+                            <DataGridTextColumn Binding="{Binding Action}" Header="动作" />
+                            <DataGridTextColumn Binding="{Binding ClientIpAddress}" Header="IP" />
+                            <DataGridTextColumn Binding="{Binding ClientId}" Header="客户端" />
+                            <DataGridTextColumn Binding="{Binding BrowserInfo}" Header="浏览器/设备" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- 第三方帐号 -->
+            <TabItem Header="第三方帐号">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock
+                        Grid.Row="0"
+                        Margin="0,0,0,8"
+                        Foreground="Gray"
+                        TextWrapping="Wrap"
+                        Text="已绑定的第三方登录可在此解绑；绑定新的第三方帐号需要在系统浏览器中完成 OAuth 授权（至少保留一种登录方式）。" />
+                    <DataGrid
+                        Grid.Row="1"
+                        AutoGenerateColumns="False"
+                        CanUserAddRows="False"
+                        HeadersVisibility="Column"
+                        IsReadOnly="True"
+                        ItemsSource="{Binding SecurityInfo.Logins}"
+                        Style="{StaticResource DataGrid.Small}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Binding="{Binding ProviderDisplayName}" Header="提供程序" />
+                            <DataGridTextColumn Binding="{Binding LoginProvider}" Header="登录标识" />
+                            <DataGridTextColumn Binding="{Binding ProviderKey}" Header="外部唯一键" Width="*" />
+                            <DataGridTemplateColumn Width="90" Header="操作">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button
+                                            Command="{Binding DataContext.RemoveLoginCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                            CommandParameter="{Binding}"
+                                            Content="解绑"
+                                            Style="{StaticResource ButtonDanger.Small}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <Button
+                        Grid.Row="2"
+                        Margin="0,10,0,0"
+                        HorizontalAlignment="Left"
+                        Command="{Binding OpenWebBindingCommand}"
+                        Content="在浏览器中绑定第三方帐号" />
+                </Grid>
+            </TabItem>
         </TabControl>
     </hc:DialogContainer>
 </UserControl>

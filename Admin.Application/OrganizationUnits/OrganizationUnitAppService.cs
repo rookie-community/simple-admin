@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using Admin.Permissions;
+using Microsoft.AspNetCore.Authorization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,7 +16,7 @@ namespace Admin.OrganizationUnits
     /// 维护动作全部走 ABP 的 <see cref="OrganizationUnitManager"/> 与 <see cref="IdentityUserManager"/>，
     /// 层级编码（Code）、父级校验、成员上限等约束都由它们保证，不在应用层手工拼接。
     /// </summary>
-    [Authorize]
+    [Authorize(AdminPermissions.OrganizationUnits)]
     public class OrganizationUnitAppService : ApplicationService, IOrganizationUnitAppService
     {
         private readonly IOrganizationUnitRepository _organizationUnitRepository;
@@ -86,6 +87,7 @@ namespace Admin.OrganizationUnits
         /// <summary>
         /// 创建组织单元
         /// </summary>
+        [Authorize(AdminPermissions.OrganizationUnitActions.Create)]
         public async Task<OrganizationUnitDto> CreateAsync(CreateOrganizationUnitInput input)
         {
             var displayName = input.DisplayName.Trim();
@@ -108,6 +110,7 @@ namespace Admin.OrganizationUnits
         /// <summary>
         /// 更新组织单元（改名 / 调整上级）
         /// </summary>
+        [Authorize(AdminPermissions.OrganizationUnitActions.Update)]
         public async Task<OrganizationUnitDto> UpdateAsync(UpdateOrganizationUnitInput input)
         {
             var organizationUnit = await _organizationUnitRepository.GetAsync(input.Id);
@@ -135,6 +138,7 @@ namespace Admin.OrganizationUnits
         /// <summary>
         /// 删除组织单元
         /// </summary>
+        [Authorize(AdminPermissions.OrganizationUnitActions.Delete)]
         public async Task DeleteAsync(Guid id)
         {
             await _organizationUnitManager.DeleteAsync(id);
@@ -181,6 +185,7 @@ namespace Admin.OrganizationUnits
         /// <summary>
         /// 批量添加成员到组织单元
         /// </summary>
+        [Authorize(AdminPermissions.OrganizationUnitActions.ManageMembers)]
         public async Task AddUsersAsync(UpdateOrganizationUnitMembersInput input)
         {
             await EnsureIdsNotEmptyAsync(input.Ids, "请先选择要添加的成员");
@@ -196,6 +201,7 @@ namespace Admin.OrganizationUnits
         /// <summary>
         /// 批量从组织单元移除成员
         /// </summary>
+        [Authorize(AdminPermissions.OrganizationUnitActions.ManageMembers)]
         public async Task RemoveUsersAsync(UpdateOrganizationUnitMembersInput input)
         {
             await EnsureIdsNotEmptyAsync(input.Ids, "请先选择要移除的成员");
@@ -246,6 +252,7 @@ namespace Admin.OrganizationUnits
         /// <summary>
         /// 批量添加角色到组织单元
         /// </summary>
+        [Authorize(AdminPermissions.OrganizationUnitActions.ManageMembers)]
         public async Task AddRolesAsync(UpdateOrganizationUnitMembersInput input)
         {
             await EnsureIdsNotEmptyAsync(input.Ids, "请先选择要添加的角色");
@@ -261,6 +268,7 @@ namespace Admin.OrganizationUnits
         /// <summary>
         /// 批量从组织单元移除角色
         /// </summary>
+        [Authorize(AdminPermissions.OrganizationUnitActions.ManageMembers)]
         public async Task RemoveRolesAsync(UpdateOrganizationUnitMembersInput input)
         {
             await EnsureIdsNotEmptyAsync(input.Ids, "请先选择要移除的角色");

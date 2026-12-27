@@ -22,6 +22,14 @@
                 <p>后台管理系统</p>
             </div>
             <div class="layadmin-user-login-box layadmin-user-login-body layui-form">
+                @if (!string.IsNullOrWhiteSpace(Model.ExternalError))
+                {
+                    <div class="layui-form-item">
+                        <div style="padding:9px 12px;border:1px solid #ffb800;background:#fffbe6;color:#8a6d3b;border-radius:4px;font-size:13px;">
+                            @Model.ExternalError
+                        </div>
+                    </div>
+                }
                 <!-- 租户：回显当前上下文的租户名（__tenant cookie / 查询串解析），宿主侧留空 -->
                 <div class="layui-form-item">
                     <label class="layadmin-user-login-icon layui-icon layui-icon-group" for="LAY-user-login-tenant"></label>
@@ -47,12 +55,31 @@
                     <input type="checkbox" name="RememberMe" value="true" lay-skin="primary" title="记住我">
                     <div class="layui-input-inline layadmin-user-jump-change">
                         <a href="@Url.Action("ForgotPassword", "Account")">忘记密码？</a>
-                        <a href="@Url.Action("Register", "Account")">注册账号</a>
+                        @if (Model.SelfRegistrationEnabled)
+                        {
+                            <a href="@Url.Action("Register", "Account")">注册账号</a>
+                        }
                     </div>
                 </div>
                 <div class="layui-form-item">
                     <button id="LAY-user-login-submit" class="layui-btn layui-btn-fluid" lay-submit lay-filter="LAY-user-login-submit">登 录</button>
                 </div>
+                @if (Model.ExternalProviders.Count > 0)
+                {
+                    <div class="layui-form-item" style="margin-bottom:10px;">
+                        <div style="text-align:center;color:#999;font-size:12px;margin-bottom:10px;">— 或使用第三方帐号登录 —</div>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+                            @foreach (var provider in Model.ExternalProviders)
+                            {
+                                var returnUrl = Context.Request.Query["ReturnUrl"].ToString();
+                                <a class="layui-btn layui-btn-primary" style="flex:1 1 40%;"
+                                   href="@Url.Action("ExternalLogin", "Account", new { provider = provider.Name, returnUrl })">
+                                    @provider.DisplayName
+                                </a>
+                            }
+                        </div>
+                    </div>
+                }
             </div>
         </div>
         <div class="layadmin-user-login-footer">
@@ -78,6 +105,10 @@
                         layer.close(loading);
                         if (res && res.success) {
                             location.href = '/';
+                        } else if (res && res.needVerify) {
+                            layer.msg(res.message || '帐号尚未完成验证', { icon: 2, time: 1500 }, function () {
+                                location.href = '@Url.Action("VerifyEmail", "Account")?email=' + encodeURIComponent(res.email || '');
+                            });
                         } else if (res && res.twoFactor) {
                             location.href = '/Account/TwoFactor';
                         } else {

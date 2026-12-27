@@ -131,9 +131,11 @@ namespace Admin.Desktop.ViewModel.Tenants
         }
 
         [RelayCommand]
-        private void ManageFeature()
+        private void ManageFeature(TenantDto tenant)
         {
-            MessageBox.Warning("暂未开放");
+            // 租户级功能授权（IFeatureAppService，providerName = "T"）
+            var view = new TenantFeatureView(tenant.Id, tenant.Name ?? string.Empty);
+            view.ShowDialog();
         }
 
         [RelayCommand]

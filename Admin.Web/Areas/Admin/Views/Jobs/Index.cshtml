@@ -21,11 +21,24 @@
 <body class="layui-fluid">
 
     <div class="layui-card">
-        <div class="layui-card-header">
-            任务列表
-            <span class="admin-card-header-tip layui-word-aux layui-font-12">
-                调度器使用内存存储，应用重启后作业会按注册表重新播种
-            </span>
+        <div class="layui-form layui-card-header layuiadmin-card-header-auto">
+            <div class="layui-form-item">
+                <div class="layui-inline">
+                    <label class="layui-form-label">关键字</label>
+                    <div class="layui-input-inline">
+                        <input type="text" name="filter" class="layui-input" placeholder="任务名称 / 显示名称 / 类型"
+                               autocomplete="off" />
+                    </div>
+                </div>
+                <div class="layui-inline">
+                    <button type="button" class="layui-btn" lay-submit lay-filter="jobSearch">
+                        <i class="layui-icon layui-icon-search"></i> 搜索
+                    </button>
+                    <button type="button" class="layui-btn layui-btn-primary" data-type="reset">
+                        <i class="layui-icon layui-icon-refresh"></i> 重置
+                    </button>
+                </div>
+            </div>
         </div>
 
         <div class="layui-card-body">
@@ -33,44 +46,65 @@
         </div>
     </div>
 
+    @* 工具条：按当前用户权限显示按钮，真正的权限拦截在服务端 *@
     <script type="text/html" id="jobTableToolbar">
         <div class="layui-btn-container">
-            <button type="button" class="layui-btn layui-btn-sm" data-type="add">
-                <i class="layui-icon layui-icon-add-1"></i> 新增任务
-            </button>
-            <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" data-type="reload">
-                <i class="layui-icon layui-icon-refresh-3"></i> 刷新
-            </button>
+            @if (Model.CanCreate)
+            {
+                <button type="button" class="layui-btn layui-btn-sm" data-type="add">
+                    <i class="layui-icon layui-icon-add-1"></i> 新增任务
+                </button>
+            }
+            @if (Model.CanToggle)
+            {
+                <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" data-type="batchEnable">
+                    <i class="layui-icon layui-icon-play"></i> 批量启动
+                </button>
+                <button type="button" class="layui-btn layui-btn-sm layui-btn-warm" data-type="batchPause">
+                    <i class="layui-icon layui-icon-pause"></i> 批量暂停
+                </button>
+            }
+            @if (Model.CanDelete)
+            {
+                <button type="button" class="layui-btn layui-btn-sm layui-btn-danger" data-type="batchDelete">
+                    <i class="layui-icon layui-icon-delete"></i> 批量删除
+                </button>
+            }
         </div>
     </script>
 
     <script type="text/html" id="jobRowToolbar">
-        <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="detail">
-            <i class="layui-icon layui-icon-form"></i> 查看
-        </a>
-        <a class="layui-btn layui-btn-xs" lay-event="edit">
-            <i class="layui-icon layui-icon-edit"></i> 编辑
-        </a>
-        {{# if(d.state === 'Paused'){ }}
-        <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="resume">恢复</a>
-        {{# } else { }}
-        <a class="layui-btn layui-btn-xs layui-btn-warm" lay-event="pause">暂停</a>
-        {{# } }}
-        <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="trigger">执行一次</a>
-        <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="delete">删除</a>
+        @if (Model.CanUpdate)
+        {
+            <a class="layui-btn layui-btn-xs" lay-event="edit">
+                <i class="layui-icon layui-icon-edit"></i> 编辑
+            </a>
+        }
+        @if (Model.CanRunOnce)
+        {
+            <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="run">
+                <i class="layui-icon layui-icon-play"></i> 立即执行
+            </a>
+        }
+        @if (Model.CanViewLogs)
+        {
+            <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="logs">
+                <i class="layui-icon layui-icon-list"></i> 日志
+            </a>
+        }
+        @if (Model.CanDelete)
+        {
+            <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="delete">
+                <i class="layui-icon layui-icon-delete"></i> 删除
+            </a>
+        }
     </script>
 
-    <script type="text/html" id="jobStateTpl">
-        {{# if(d.state === 'Normal'){ }}
-        <span class="layui-badge layui-bg-green">运行中</span>
-        {{# } else if(d.state === 'Paused'){ }}
-        <span class="layui-badge layui-bg-orange">已暂停</span>
-        {{# } else if(d.state === 'Blocked'){ }}
-        <span class="layui-badge">被阻塞</span>
-        {{# } else if(d.state === 'Error'){ }}
-        <span class="layui-badge">异常</span>
+    <script type="text/html" id="jobStatusTpl">
+        {{# if(d.isEnabled){ }}
+        <span class="layui-badge layui-bg-green">启用中</span>
         {{# } else { }}
-        <span class="layui-badge layui-bg-gray">{{ d.state || '未调度' }}</span>
+        <span class="layui-badge layui-bg-orange">已暂停</span>
         {{# } }}
     </script>
 
@@ -81,8 +115,12 @@
         }).use(['index', 'table', 'form', 'layer'], function () {
             var $ = layui.$;
             var table = layui.table;
+            var form = layui.form;
             var layer = layui.layer;
             var admin = layui.admin;
+
+            // 表单操作是否已成功提交：父页面据此在弹层关闭时刷新表格
+            window.dialogResult = false;
 
             function escapeHtml(value) {
                 return String(value === null || value === undefined ? '' : value)
@@ -97,10 +135,13 @@
                 return value < 10 ? '0' + value : '' + value;
             }
 
-            // 列表里的日期只到分钟
             function formatDate(value) {
+                if (!value) {
+                    return '—';
+                }
+
                 var date = new Date(value);
-                if (!value || isNaN(date.getTime())) {
+                if (isNaN(date.getTime())) {
                     return '—';
                 }
 
@@ -112,41 +153,74 @@
                 list: '@Url.Action("GetList", "Jobs", area)',
                 create: '@Url.Action("Create", "Jobs", area)',
                 edit: '@Url.Action("Edit", "Jobs", area)',
-                detail: '@Url.Action("Detail", "Jobs", area)',
                 update: '@Url.Action("Update", "Jobs", area)',
-                pause: '@Url.Action("Pause", "Jobs", area)',
-                resume: '@Url.Action("Resume", "Jobs", area)',
-                trigger: '@Url.Action("TriggerNow", "Jobs", area)',
-                del: '@Url.Action("Delete", "Jobs", area)'
+                del: '@Url.Action("Delete", "Jobs", area)',
+                batchDelete: '@Url.Action("BatchDelete", "Jobs", area)',
+                batchEnable: '@Url.Action("BatchEnable", "Jobs", area)',
+                batchPause: '@Url.Action("BatchPause", "Jobs", area)',
+                runOnce: '@Url.Action("RunOnce", "Jobs", area)',
+                logs: '@Url.Action("Logs", "Jobs", area)'
             };
 
-            // 作业数量很少，服务端一次性返回全部，这里不做分页
             var tableIns = table.render({
                 elem: '#jobTable',
                 id: 'jobTable',
                 url: urls.list,
                 method: 'get',
                 toolbar: '#jobTableToolbar',
-                defaultToolbar: ['filter', 'print'],
-                // layui 的 'full-N' 表示「视口高度 - N」，N 取表格顶部到视口顶部的距离加底部留白 45
+                // 右侧工具栏：筛选列 / 导出 / 打印 三个默认图标 + 刷新
+                defaultToolbar: [
+                    'filter',
+                    'exports',
+                    'print',
+                    { layEvent: 'refresh', icon: 'layui-icon-refresh-3', title: '刷新' }
+                ],
+                // layui 的 'full-N' 表示「视口高度 - N」
                 height: 'full-' + (Math.ceil($('#jobTable').offset().top) + 45),
-                page: false,
+                page: true,
+                limit: 10,
+                limits: [10, 20, 50],
                 cellMinWidth: 90,
                 text: { none: '暂无任务，点左上角「新增任务」创建一个' },
                 cols: [[
-                    { field: 'name', title: '任务名称', minWidth: 150, templet: function (d) { return escapeHtml(d.name); } },
-                    { field: 'group', title: '分组', width: 110, templet: function (d) { return escapeHtml(d.group) || '<span class="layui-word-aux">—</span>'; } },
-                    { field: 'jobTypeDisplayName', title: '作业类型', minWidth: 130, templet: function (d) { return escapeHtml(d.jobTypeDisplayName || d.jobTypeName); } },
-                    { field: 'cronExpression', title: 'Cron 表达式', minWidth: 150, templet: function (d) { return '<code>' + escapeHtml(d.cronExpression) + '</code>'; } },
-                    { field: 'state', title: '状态', width: 100, align: 'center', templet: '#jobStateTpl' },
-                    { field: 'previousFireTime', title: '上次执行', width: 165, templet: function (d) { return formatDate(d.previousFireTime); } },
-                    { field: 'nextFireTime', title: '下次执行', width: 165, templet: function (d) { return formatDate(d.nextFireTime); } },
+                    { type: 'checkbox', fixed: 'left' },
                     {
-                        field: 'description', title: '说明', minWidth: 200, templet: function (d) {
+                        field: 'displayName', title: '任务', minWidth: 190,
+                        templet: function (d) {
+                            return escapeHtml(d.displayName)
+                                + ' <span class="layui-font-gray">' + escapeHtml(d.jobName) + '</span>';
+                        }
+                    },
+                    {
+                        field: 'jobGroup', title: '分组', width: 100,
+                        templet: function (d) { return escapeHtml(d.jobGroup) || '—'; }
+                    },
+                    {
+                        field: 'jobTypeDisplayName', title: '作业类型', minWidth: 140,
+                        templet: function (d) {
+                            return '<span title="' + escapeHtml(d.jobType) + '">'
+                                + escapeHtml(d.jobTypeDisplayName || d.jobType) + '</span>';
+                        }
+                    },
+                    {
+                        field: 'cronExpression', title: 'Cron 表达式', minWidth: 150,
+                        templet: function (d) { return '<code>' + escapeHtml(d.cronExpression) + '</code>'; }
+                    },
+                    {
+                        field: 'nextFireTime', title: '下次执行', width: 165,
+                        templet: function (d) { return formatDate(d.nextFireTime); }
+                    },
+                    {
+                        field: 'isEnabled', title: '状态', width: 100, align: 'center',
+                        templet: '#jobStatusTpl'
+                    },
+                    {
+                        field: 'description', title: '说明', minWidth: 180,
+                        templet: function (d) {
                             return escapeHtml(d.description) || '<span class="layui-word-aux">—</span>';
                         }
                     },
-                    { title: '操作', width: 360, align: 'center', fixed: 'right', toolbar: '#jobRowToolbar' }
+                    { title: '操作', width: 360, align: 'center', fixed: 'right', unresize: true, toolbar: '#jobRowToolbar' }
                 ]]
             });
 
@@ -154,26 +228,23 @@
                 tableIns.reload({ page: { curr: 1 } });
             }
 
-            function keyOf(row) {
-                return { Name: row.name, Group: row.group };
-            }
-
             var active = {
                 add: function () {
                     layer.open({
+                        id: 'jobCreateLayer',
                         type: 2,
                         title: '新增任务',
                         content: urls.create,
-                        area: ['620px', '520px'],
+                        area: ['620px', '600px'],
                         shadeClose: false,
                         btn: ['保存', '取消'],
                         yes: function (index, layero) {
                             window.dialogResult = false;
 
                             // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframe = layero.find('iframe')[0];
-                            var submitBtn = iframe && iframe.contentWindow
-                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                            var iframeWin = window[layero.find('iframe')[0]['name']];
+                            var submitBtn = iframeWin && iframeWin.document
+                                ? iframeWin.document.getElementById('jobFormSubmit')
                                 : null;
 
                             if (submitBtn) {
@@ -194,21 +265,20 @@
 
                 edit: function (row) {
                     layer.open({
+                        id: 'jobEditLayer',
                         type: 2,
-                        title: '编辑任务 - ' + escapeHtml(row.name),
-                        content: urls.edit
-                            + '?name=' + encodeURIComponent(row.name)
-                            + (row.group ? '&group=' + encodeURIComponent(row.group) : ''),
-                        area: ['620px', '480px'],
+                        title: '编辑任务 - ' + escapeHtml(row.displayName || row.jobName),
+                        content: urls.edit + '?id=' + encodeURIComponent(row.id),
+                        area: ['620px', '600px'],
                         shadeClose: false,
                         btn: ['保存', '取消'],
                         yes: function (index, layero) {
                             window.dialogResult = false;
 
                             // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframe = layero.find('iframe')[0];
-                            var submitBtn = iframe && iframe.contentWindow
-                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                            var iframeWin = window[layero.find('iframe')[0]['name']];
+                            var submitBtn = iframeWin && iframeWin.document
+                                ? iframeWin.document.getElementById('jobFormSubmit')
                                 : null;
 
                             if (submitBtn) {
@@ -227,97 +297,87 @@
                     });
                 },
 
-                detail: function (row) {
+                run: function (row) {
+                    layer.confirm('立即触发一次「' + escapeHtml(row.displayName || row.jobName) + '」，不影响原有调度计划。继续吗？', { icon: 3, title: '提示' }, function (index) {
+                        layer.close(index);
+                        var loading = layer.load(2, { shade: 0.1 });
+
+                        admin.req({
+                            url: urls.runOnce,
+                            type: 'POST',
+                            data: { id: row.id },
+                            done: function (res) {
+                                layer.msg(res.msg || '已触发执行', { offset: '15px', icon: 1, time: 1500 }, function () {
+                                    reload();
+                                });
+                            },
+                            complete: function () {
+                                layer.close(loading);
+                            }
+                        });
+                    });
+                },
+
+                logs: function (row) {
                     layer.open({
+                        id: 'jobLogLayer',
                         type: 2,
-                        title: '任务详情 - ' + escapeHtml(row.name),
-                        content: urls.detail
-                            + '?name=' + encodeURIComponent(row.name)
-                            + (row.group ? '&group=' + encodeURIComponent(row.group) : ''),
-                        area: ['620px', '520px'],
-                        shadeClose: true,
-                        btn: ['关闭'],
-                        yes: function (index) {
-                            layer.close(index);
-                        }
-                    });
-                },
-
-                pause: function (row) {
-                    layer.confirm('暂停后该任务不再触发，直到你手动恢复。确定暂停「' + escapeHtml(row.name) + '」吗？', { icon: 3, title: '提示' }, function (index) {
-                        layer.close(index);
-                        var loading = layer.load(2, { shade: 0.1 });
-
-                        admin.req({
-                            url: urls.pause,
-                            type: 'POST',
-                            data: keyOf(row),
-                            traditional: true,
-                            done: function (res) {
-                                layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
-                                    reload();
-                                });
-                            },
-                            complete: function () {
-                                layer.close(loading);
-                            }
-                        });
-                    });
-                },
-
-                resume: function (row) {
-                    var loading = layer.load(2, { shade: 0.1 });
-
-                    admin.req({
-                        url: urls.resume,
-                        type: 'POST',
-                        data: keyOf(row),
-                        traditional: true,
-                        done: function (res) {
-                            layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
-                                reload();
-                            });
-                        },
-                        complete: function () {
-                            layer.close(loading);
-                        }
-                    });
-                },
-
-                trigger: function (row) {
-                    layer.confirm('立即触发一次「' + escapeHtml(row.name) + '」，不影响原有调度计划。继续吗？', { icon: 3, title: '提示' }, function (index) {
-                        layer.close(index);
-                        var loading = layer.load(2, { shade: 0.1 });
-
-                        admin.req({
-                            url: urls.trigger,
-                            type: 'POST',
-                            data: keyOf(row),
-                            traditional: true,
-                            done: function (res) {
-                                layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
-                                    reload();
-                                });
-                            },
-                            complete: function () {
-                                layer.close(loading);
-                            }
-                        });
+                        title: '执行日志 - ' + escapeHtml(row.displayName || row.jobName),
+                        content: urls.logs + '?id=' + encodeURIComponent(row.id),
+                        area: ['1120px', '640px'],
+                        maxmin: true,
+                        shadeClose: false
                     });
                 },
 
                 delete: function (row) {
-                    layer.confirm('确定删除任务「' + escapeHtml(row.name) + '」吗？它的触发器会一并删除。', { icon: 3, title: '提示' }, function (index) {
+                    layer.confirm('确定删除任务「' + escapeHtml(row.displayName || row.jobName) + '」吗？删除后会从调度器移除，该任务的执行日志一并删除。', { icon: 3, title: '提示' }, function (index) {
                         layer.close(index);
                         var loading = layer.load(2, { shade: 0.1 });
 
                         admin.req({
                             url: urls.del,
                             type: 'POST',
-                            data: keyOf(row),
-                            traditional: true,
+                            data: { id: row.id },
                             done: function (res) {
-                                layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                                layer.msg(res.msg || '任务已删除', { offset: '15px', icon: 1, time: 1000 }, function () {
+                                    reload();
+                                });
+                            },
+                            complete: function () {
+                                layer.close(loading);
+                            }
+                        });
+                    });
+                },
+
+                batchEnable: function () {
+                    batchSetEnabled(true);
+                },
+
+                batchPause: function () {
+                    batchSetEnabled(false);
+                },
+
+                batchDelete: function () {
+                    var rows = table.checkStatus('jobTable').data;
+
+                    if (rows.length === 0) {
+                        layer.msg('请先勾选要删除的任务', { offset: '15px', icon: 0 });
+                        return;
+                    }
+
+                    layer.confirm('确定删除选中的 ' + rows.length + ' 个任务吗？删除后会从调度器移除，这些任务的执行日志一并删除。', { icon: 3, title: '提示' }, function (index) {
+                        layer.close(index);
+                        var loading = layer.load(2, { shade: 0.1 });
+
+                        admin.req({
+                            url: urls.batchDelete,
+                            type: 'POST',
+                            traditional: true,
+                            data: { ids: rows.map(function (row) { return row.id; }) },
+                            done: function (res) {
+                                layer.msg(res.msg || '批量删除成功', { offset: '15px', icon: 1, time: 1000 }, function () {
                                     reload();
                                 });
                             },
@@ -330,13 +390,63 @@
 
                 reload: function () {
                     reload();
+                },
+
+                reset: function () {
+                    $('input[name="filter"]').val('');
+                    tableIns.reload({ where: { filter: '' }, page: { curr: 1 } });
                 }
             };
+
+            // 批量启动（isEnabled = true）/ 批量暂停（isEnabled = false）
+            function batchSetEnabled(isEnabled) {
+                var rows = table.checkStatus('jobTable').data;
+
+                if (rows.length === 0) {
+                    layer.msg('请先勾选要' + (isEnabled ? '启动' : '暂停') + '的任务', { offset: '15px', icon: 0 });
+                    return;
+                }
+
+                var actionName = isEnabled ? '启动' : '暂停';
+
+                layer.confirm('确定' + actionName + '选中的 ' + rows.length + ' 个任务吗？', { icon: 3, title: '提示' }, function (index) {
+                    layer.close(index);
+                    var loading = layer.load(2, { shade: 0.1 });
+
+                    admin.req({
+                        url: isEnabled ? urls.batchEnable : urls.batchPause,
+                        type: 'POST',
+                        // 批量主键以数组提交，用传统序列化展开成 ids=a&ids=b，服务端按逗号串解析
+                        traditional: true,
+                        data: { ids: rows.map(function (row) { return row.id; }) },
+                        done: function (res) {
+                            layer.msg(res.msg || ('已' + actionName), { offset: '15px', icon: 1, time: 1000 }, function () {
+                                reload();
+                            });
+                        },
+                        complete: function () {
+                            layer.close(loading);
+                        }
+                    });
+                });
+            }
+
+            form.on('submit(jobSearch)', function (data) {
+                tableIns.reload({ where: { filter: data.field.filter }, page: { curr: 1 } });
+                return false;
+            });
 
             $(document).on('click', '[data-type]', function () {
                 var type = $(this).data('type');
 
                 return active[type] ? active[type].call(this) : '';
+            });
+
+            // 右侧工具栏的默认图标（筛选列 / 导出 / 打印）由 layui 内置处理，自定义的刷新在这里接管
+            table.on('toolbar(jobTable)', function (obj) {
+                if (obj.event === 'refresh') {
+                    reload();
+                }
             });
 
             table.on('tool(jobTable)', function (obj) {

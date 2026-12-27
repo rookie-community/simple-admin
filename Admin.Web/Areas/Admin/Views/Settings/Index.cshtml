@@ -1,7 +1,7 @@
 @model Admin.Web.Models.SettingsIndexViewModel
 @inject Microsoft.Extensions.Localization.IStringLocalizer<Admin.Localization.AdminResource> L
 @{
-    // 设置管理页：单页 Tab（邮件/本地化/通用），C-2 允许的例外范式——保存按钮在页内。
+    // 设置管理页：单页 Tab（邮件/本地化/通用/安全策略），C-2 允许的例外范式——保存按钮在页内。
     // Provider 语义随上下文自动判定，页首常驻上下文标识。
     // 本页自带完整 HTML 文档与 layui 资源，必须置空布局：Areas/Admin/Views/_ViewStart.cshtml
     // 默认套 Views/Shared/_Layout.cshtml（Bootstrap 模板布局），否则会出现 <html>/<body> 嵌套、
@@ -12,6 +12,7 @@
     var area = new { area = "Admin" };
     var email = Model.Email;
     var general = Model.General;
+    var security = Model.Security;
 }
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -42,6 +43,7 @@
                     <li class="layui-this">@L["Settings:Tab:Email"].Value</li>
                     <li>@L["Settings:Tab:Localization"].Value</li>
                     <li>@L["Settings:Tab:General"].Value</li>
+                    <li>@L["Settings:Tab:Security"].Value</li>
                 </ul>
                 <div class="layui-tab-content">
 
@@ -187,7 +189,7 @@
                         </form>
                     </div>
 
-                    @* ---------------- 通用 Tab（U6：最小化 = 时区 + 占位） ---------------- *@
+                    @* ---------------- 通用 Tab（最小化 = 时区） ---------------- *@
                     <div class="layui-tab-item">
                         <form class="layui-form" id="timezoneSettingsForm"
                               action="@Url.Action("SaveGeneralSettings", "Settings", area)" method="post">
@@ -217,9 +219,149 @@
                                     </button>
                                 </div>
                             </div>
+                        </form>
+                    </div>
+
+                    @* ---------------- 安全策略 Tab（ABP Identity / Account 内建设置） ---------------- *@
+                    <div class="layui-tab-item">
+                        <form class="layui-form" id="securitySettingsForm"
+                              action="@Url.Action("SaveSecuritySettings", "Settings", area)" method="post">
 
                             <div class="layui-form-item layui-word-aux layui-font-12">
-                                @L["Settings:General:Placeholder"].Value
+                                @L["Settings:Security:Hint"].Value
+                            </div>
+
+                            @* 密码策略 *@
+                            <div class="layui-form-item">
+                                <div class="layui-input-block" style="margin-left: 0;">
+                                    <strong>@L["Settings:Security:Password"].Value</strong>
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">@L["Settings:Security:Password:RequiredLength"].Value</label>
+                                <div class="layui-input-inline" style="max-width: 160px;">
+                                    <input type="number" name="PasswordRequiredLength" min="1" max="128"
+                                           value="@security.PasswordRequiredLength" class="layui-input" autocomplete="off" />
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">@L["Settings:Security:Password:RequiredUniqueChars"].Value</label>
+                                <div class="layui-input-inline" style="max-width: 160px;">
+                                    <input type="number" name="PasswordRequiredUniqueChars" min="1" max="128"
+                                           value="@security.PasswordRequiredUniqueChars" class="layui-input" autocomplete="off" />
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <div class="layui-input-block">
+                                    <input type="checkbox" name="PasswordRequireDigit" value="true" lay-skin="switch" lay-text="ON|OFF"
+                                           @(security.PasswordRequireDigit ? "checked" : "") />
+                                    <span style="margin-left: 8px;">@L["Settings:Security:Password:RequireDigit"].Value</span>
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <div class="layui-input-block">
+                                    <input type="checkbox" name="PasswordRequireLowercase" value="true" lay-skin="switch" lay-text="ON|OFF"
+                                           @(security.PasswordRequireLowercase ? "checked" : "") />
+                                    <span style="margin-left: 8px;">@L["Settings:Security:Password:RequireLowercase"].Value</span>
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <div class="layui-input-block">
+                                    <input type="checkbox" name="PasswordRequireUppercase" value="true" lay-skin="switch" lay-text="ON|OFF"
+                                           @(security.PasswordRequireUppercase ? "checked" : "") />
+                                    <span style="margin-left: 8px;">@L["Settings:Security:Password:RequireUppercase"].Value</span>
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <div class="layui-input-block">
+                                    <input type="checkbox" name="PasswordRequireNonAlphanumeric" value="true" lay-skin="switch" lay-text="ON|OFF"
+                                           @(security.PasswordRequireNonAlphanumeric ? "checked" : "") />
+                                    <span style="margin-left: 8px;">@L["Settings:Security:Password:RequireNonAlphanumeric"].Value</span>
+                                </div>
+                            </div>
+
+                            @* 锁定策略 *@
+                            <div class="layui-form-item">
+                                <div class="layui-input-block" style="margin-left: 0;">
+                                    <strong>@L["Settings:Security:Lockout"].Value</strong>
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <div class="layui-input-block">
+                                    <input type="checkbox" name="LockoutAllowedForNewUsers" value="true" lay-skin="switch" lay-text="ON|OFF"
+                                           @(security.LockoutAllowedForNewUsers ? "checked" : "") />
+                                    <span style="margin-left: 8px;">@L["Settings:Security:Lockout:AllowedForNewUsers"].Value</span>
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">@L["Settings:Security:Lockout:LockoutDuration"].Value</label>
+                                <div class="layui-input-inline" style="max-width: 160px;">
+                                    <input type="number" name="LockoutDurationSeconds" min="1" max="604800"
+                                           value="@security.LockoutDurationSeconds" class="layui-input" autocomplete="off" />
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">@L["Settings:Security:Lockout:MaxFailedAccessAttempts"].Value</label>
+                                <div class="layui-input-inline" style="max-width: 160px;">
+                                    <input type="number" name="LockoutMaxFailedAccessAttempts" min="1" max="100"
+                                           value="@security.LockoutMaxFailedAccessAttempts" class="layui-input" autocomplete="off" />
+                                </div>
+                            </div>
+
+                            @* 登录与注册策略 *@
+                            <div class="layui-form-item">
+                                <div class="layui-input-block" style="margin-left: 0;">
+                                    <strong>@L["Settings:Security:SignIn"].Value</strong>
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <div class="layui-input-block">
+                                    <input type="checkbox" name="SignInRequireConfirmedEmail" value="true" lay-skin="switch" lay-text="ON|OFF"
+                                           @(security.SignInRequireConfirmedEmail ? "checked" : "") />
+                                    <span style="margin-left: 8px;">@L["Settings:Security:SignIn:RequireConfirmedEmail"].Value</span>
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <div class="layui-input-block">
+                                    <input type="checkbox" name="SignInRequireConfirmedPhoneNumber" value="true" lay-skin="switch" lay-text="ON|OFF"
+                                           @(security.SignInRequireConfirmedPhoneNumber ? "checked" : "") />
+                                    <span style="margin-left: 8px;">@L["Settings:Security:SignIn:RequireConfirmedPhoneNumber"].Value</span>
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <div class="layui-input-block">
+                                    <input type="checkbox" name="AccountEnableLocalLogin" value="true" lay-skin="switch" lay-text="ON|OFF"
+                                           @(security.AccountEnableLocalLogin ? "checked" : "") />
+                                    <span style="margin-left: 8px;">@L["Settings:Security:Account:EnableLocalLogin"].Value</span>
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <div class="layui-input-block">
+                                    <input type="checkbox" name="AccountIsSelfRegistrationEnabled" value="true" lay-skin="switch" lay-text="ON|OFF"
+                                           @(security.AccountIsSelfRegistrationEnabled ? "checked" : "") />
+                                    <span style="margin-left: 8px;">@L["Settings:Security:Account:IsSelfRegistrationEnabled"].Value</span>
+                                </div>
+                            </div>
+
+                            <div class="layui-form-item">
+                                <div class="layui-input-block">
+                                    <button type="button" class="layui-btn" lay-submit lay-filter="securitySettingsSubmit">
+                                        @L["Settings:Save"].Value
+                                    </button>
+                                </div>
                             </div>
                         </form>
                     </div>
@@ -243,6 +385,7 @@
             var urls = {
                 saveEmail: '@Url.Action("SaveEmailSettings", "Settings", area)',
                 saveGeneral: '@Url.Action("SaveGeneralSettings", "Settings", area)',
+                saveSecurity: '@Url.Action("SaveSecuritySettings", "Settings", area)',
                 sendTestEmail: '@Url.Action("SendTestEmail", "Settings", area)'
             };
 
@@ -297,6 +440,28 @@
                     url: urls.saveGeneral,
                     type: 'POST',
                     data: data.field,
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                            window.location.reload();
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
+                    }
+                });
+                return false;
+            });
+
+            // 安全策略 Tab 保存
+            form.on('submit(securitySettingsSubmit)', function () {
+                var formEl = $('#securitySettingsForm');
+                var loading = layer.load(2, { shade: 0.1 });
+
+                admin.req({
+                    url: urls.saveSecurity,
+                    type: 'POST',
+                    data: formEl.serialize(),
                     traditional: true,
                     done: function (res) {
                         layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {

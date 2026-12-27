@@ -156,12 +156,21 @@ namespace Admin.Desktop.ViewModel.Users
         [RelayCommand]
         private void EditPerm(IdentityUserDto user)
         {
-            var view = new PermissionEditView("U", user.UserName);
+            // 用户权限提供程序的 providerKey 是用户 Id，不是用户名
+            var view = new PermissionEditView("U", user.Id.ToString());
             var result = view.ShowDialog();
             if (result == true)
             {
                 Growl.Success("更新权限成功");
             }
+        }
+
+        /// <summary>打开用户安全窗口（解锁 / 重置两步验证 / 外部登录 / 声明 / 会话 / 组织单元）。</summary>
+        [RelayCommand]
+        private void Security(IdentityUserDto user)
+        {
+            var view = new UserSecurityView(user.Id);
+            view.ShowDialog();
         }
 
         [RelayCommand]

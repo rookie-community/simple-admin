@@ -1,7 +1,9 @@
+using Admin.Permissions;
 using Admin.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Volo.Abp.AspNetCore.Mvc;
+using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.BackgroundJobs;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Linq;
@@ -18,27 +20,34 @@ namespace Admin.Web.Areas.Admin.Controllers;
 /// 直接修改记录字段即可改变拾取行为。
 /// 仓储选择：IBackgroundJobRepository 只有 GetWaitingListAsync 等专用方法，没有分页筛选，
 /// 故注入标准仓储 IRepository&lt;BackgroundJobRecord, Guid&gt; 直查（EF Core 模块已注册默认仓储）。
-/// 鉴权：与 JobsController 一致用 [Authorize]（零新增权限定义）。
+/// 鉴权：平台自定义的 Admin.BackgroundJobs 及其按钮级子权限（重试 / 删除）。
 /// </summary>
 [Area("Admin")]
-[Authorize]
+[Authorize(AdminPermissions.BackgroundJobs)]
 public class BackgroundJobsController : AbpController
 {
     private readonly IRepository<BackgroundJobRecord, Guid> _jobRepository;
     private readonly IAsyncQueryableExecuter _asyncExecuter;
+    private readonly IPermissionChecker _permissionChecker;
 
     public BackgroundJobsController(
         IRepository<BackgroundJobRecord, Guid> jobRepository,
-        IAsyncQueryableExecuter asyncExecuter)
+        IAsyncQueryableExecuter asyncExecuter,
+        IPermissionChecker permissionChecker)
     {
         _jobRepository = jobRepository;
         _asyncExecuter = asyncExecuter;
+        _permissionChecker = permissionChecker;
     }
 
     /// <summary>作业队列列表页。</summary>
-    public IActionResult Index()
+    public async Task<IActionResult> Index()
     {
-        return View(new BackgroundJobIndexViewModel());
+        return View(new BackgroundJobIndexViewModel
+        {
+            CanRetry = await _permissionChecker.IsGrantedAsync(AdminPermissions.BackgroundJobActions.Retry),
+            CanDelete = await _permissionChecker.IsGrantedAsync(AdminPermissions.BackgroundJobActions.Delete)
+        });
     }
 
     /// <summary>
@@ -89,6 +98,7 @@ public class BackgroundJobsController : AbpController
     /// </summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(AdminPermissions.BackgroundJobActions.Retry)]
     public async Task<LayuiResult> Retry(Guid id)
     {
         var job = await _jobRepository.GetAsync(id);
@@ -105,6 +115,7 @@ public class BackgroundJobsController : AbpController
     /// <summary>删除：把作业记录从队列移除，worker 不再拾取（正在执行中的该次执行不受影响）。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(AdminPermissions.BackgroundJobActions.Delete)]
     public async Task<LayuiResult> Delete(Guid id)
     {
         var job = await _jobRepository.GetAsync(id);

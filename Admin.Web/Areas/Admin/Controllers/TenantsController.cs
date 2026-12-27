@@ -19,7 +19,7 @@ namespace Admin.Web.Areas.Admin.Controllers;
 /// 因此连接串的隔离语义与运行期多租户库切换同源。
 /// </summary>
 [Area("Admin")]
-[Authorize]
+[Authorize(TenantManagementPermissions.Tenants.Default)]
 public class TenantsController : AbpController
 {
     private readonly ITenantAppService _tenantAppService;
@@ -89,6 +89,7 @@ public class TenantsController : AbpController
 
     /// <summary>新增租户表单页。</summary>
     [HttpGet]
+    [Authorize(TenantManagementPermissions.Tenants.Create)]
     public IActionResult Create()
     {
         return View(new TenantFormDto());
@@ -96,6 +97,7 @@ public class TenantsController : AbpController
 
     /// <summary>编辑租户表单页。</summary>
     [HttpGet]
+    [Authorize(TenantManagementPermissions.Tenants.Update)]
     public async Task<IActionResult> Edit(Guid id)
     {
         var tenant = await _tenantAppService.GetAsync(id);
@@ -138,6 +140,7 @@ public class TenantsController : AbpController
     /// <summary>新增租户。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(TenantManagementPermissions.Tenants.Create)]
     public async Task<LayuiResult> Create(TenantSaveInput input)
     {
         if (string.IsNullOrWhiteSpace(input.Name))
@@ -159,6 +162,7 @@ public class TenantsController : AbpController
     /// <summary>更新租户。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(TenantManagementPermissions.Tenants.Update)]
     public async Task<LayuiResult> Update(TenantSaveInput input)
     {
         if (!input.Id.HasValue)
@@ -187,6 +191,7 @@ public class TenantsController : AbpController
     /// <summary>删除租户。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(TenantManagementPermissions.Tenants.Delete)]
     public async Task<LayuiResult> Delete(Guid id)
     {
         if (id == Guid.Empty)
@@ -201,6 +206,7 @@ public class TenantsController : AbpController
 
     /// <summary>连接串配置表单页（iframe 弹层专用）；回显当前默认连接串。</summary>
     [HttpGet]
+    [Authorize(TenantManagementPermissions.Tenants.ManageConnectionStrings)]
     public async Task<IActionResult> ConnectionString(Guid id)
     {
         var tenant = await _tenantAppService.GetAsync(id);
@@ -218,6 +224,7 @@ public class TenantsController : AbpController
     /// <summary>保存租户的默认数据库连接串（覆盖式；留空表示清除独立连接串）。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(TenantManagementPermissions.Tenants.ManageConnectionStrings)]
     public async Task<LayuiResult> SaveConnectionString(TenantConnectionStringSaveInput input)
     {
         if (input.Id == Guid.Empty)

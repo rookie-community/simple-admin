@@ -12,7 +12,7 @@ namespace Admin.Web.Areas.Admin.Controllers;
 /// 内置（静态）角色不允许改名与删除，列表页也会隐藏对应按钮。
 /// </summary>
 [Area("Admin")]
-[Authorize]
+[Authorize(IdentityPermissions.Roles.Default)]
 public class RolesController : AbpController
 {
     private readonly IIdentityRoleAppService _identityRoleAppService;
@@ -56,6 +56,7 @@ public class RolesController : AbpController
 
     /// <summary>新增角色表单页。</summary>
     [HttpGet]
+    [Authorize(IdentityPermissions.Roles.Create)]
     public IActionResult Create()
     {
         return View(new RoleFormDto());
@@ -63,6 +64,7 @@ public class RolesController : AbpController
 
     /// <summary>编辑角色表单页。</summary>
     [HttpGet]
+    [Authorize(IdentityPermissions.Roles.Update)]
     public async Task<IActionResult> Edit(Guid id)
     {
         var role = await _identityRoleAppService.GetAsync(id);
@@ -103,6 +105,7 @@ public class RolesController : AbpController
     /// <summary>新增角色。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(IdentityPermissions.Roles.Create)]
     public async Task<LayuiResult> Create(RoleSaveInput input)
     {
         if (string.IsNullOrWhiteSpace(input.Name))
@@ -123,6 +126,7 @@ public class RolesController : AbpController
     /// <summary>更新角色。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(IdentityPermissions.Roles.Update)]
     public async Task<LayuiResult> Update(RoleSaveInput input)
     {
         if (!input.Id.HasValue)
@@ -154,6 +158,7 @@ public class RolesController : AbpController
     /// <summary>删除角色。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(IdentityPermissions.Roles.Delete)]
     public async Task<LayuiResult> Delete(Guid id)
     {
         var role = await _identityRoleAppService.GetAsync(id);
@@ -170,6 +175,7 @@ public class RolesController : AbpController
     /// <summary>批量删除角色；只要勾选里含内置角色就整批拒绝。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
+    [Authorize(IdentityPermissions.Roles.Delete)]
     public async Task<LayuiResult> BatchDelete(string ids)
     {
         var roleIds = (ids ?? string.Empty)

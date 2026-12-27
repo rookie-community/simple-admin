@@ -94,7 +94,6 @@
                     url: $('#featureGrantForm').attr('action'),
                     type: 'POST',
                     data: $('#featureGrantForm').serialize(),
-                    traditional: true,
                     done: function (res) {
                         layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
                             // 标记操作成功，由父页面在弹层关闭时刷新表格

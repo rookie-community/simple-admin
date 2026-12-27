@@ -1,4 +1,6 @@
 using Admin.EntityFrameworkCore;
+using Admin.Security;
+using Admin.Test.Fakes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -8,6 +10,7 @@ using Volo.Abp;
 using Volo.Abp.AspNetCore.TestBase;
 using Volo.Abp.Autofac;
 using Volo.Abp.BackgroundWorkers;
+using Volo.Abp.Emailing;
 using Volo.Abp.EntityFrameworkCore;
 using Volo.Abp.Modularity;
 
@@ -80,6 +83,17 @@ public class AdminTestModule : AbpModule
                 abpDbContextConfigurationContext.DbContextOptions.UseSqlServer(TestConnectionString);
             });
         });
+    }
+
+    /// <summary>
+    /// 在全部模块 ConfigureServices 完成后，把邮件与短信发送器替换为测试替身：
+    /// 避免真实外发，同时可断言验证码内容（替换放在 PostConfigureServices 才稳定，
+    /// 因为各模块程序集的约定注册发生在各自 ConfigureServices 之前）。
+    /// </summary>
+    public override void PostConfigureServices(ServiceConfigurationContext context)
+    {
+        context.Services.Replace(ServiceDescriptor.Transient<IEmailSender, FakeEmailSender>());
+        context.Services.Replace(ServiceDescriptor.Transient<IAdminSmsSender, FakeAdminSmsSender>());
     }
 
     /// <summary>

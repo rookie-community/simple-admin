@@ -1,0 +1,107 @@
+<Window
+    x:Class="Admin.Desktop.View.Identity.ClaimTypes.ClaimTypeEditView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:hc="https://handyorg.github.io/handycontrol"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:viewmodel="clr-namespace:Admin.Desktop.ViewModel.Identity.ClaimTypes"
+    Title="编辑声明类型"
+    Width="480"
+    Height="560"
+    d:DataContext="{d:DesignInstance Type=viewmodel:ClaimTypeEditVM}"
+    hc:Dialog.Token="{Binding DialogContainerToken}"
+    Background="{DynamicResource RegionBrush}"
+    WindowStartupLocation="CenterScreen"
+    mc:Ignorable="d">
+    <hc:DialogContainer>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="50" />
+            </Grid.RowDefinitions>
+
+            <hc:ScrollViewer
+                Grid.Row="0"
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto">
+                <hc:UniformSpacingPanel
+                    Margin="10"
+                    ChildWrapping="NoWrap"
+                    Orientation="Vertical"
+                    Spacing="10">
+                    <TextBox
+                        MinWidth="340"
+                        hc:InfoElement.Necessary="True"
+                        hc:InfoElement.Title="名称"
+                        hc:InfoElement.TitlePlacement="Left"
+                        hc:InfoElement.TitleWidth="90"
+                        IsReadOnly="True"
+                        Style="{StaticResource TextBoxExtend}"
+                        Text="{Binding Name}"
+                        ToolTip="声明类型名称创建后不可修改" />
+                    <CheckBox
+                        Margin="98,0,0,0"
+                        Content="内置（IsStatic）"
+                        IsChecked="{Binding IsStatic}"
+                        IsEnabled="False" />
+                    <CheckBox
+                        Margin="98,0,0,0"
+                        Content="必填（Required）"
+                        IsChecked="{Binding Required, UpdateSourceTrigger=PropertyChanged}" />
+                    <ComboBox
+                        MinWidth="340"
+                        hc:InfoElement.Title="值类型"
+                        hc:InfoElement.TitlePlacement="Left"
+                        hc:InfoElement.TitleWidth="90"
+                        ItemsSource="{Binding ValueTypes}"
+                        SelectedItem="{Binding ValueType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBox
+                        MinWidth="340"
+                        hc:InfoElement.Title="正则表达式"
+                        hc:InfoElement.TitlePlacement="Left"
+                        hc:InfoElement.TitleWidth="90"
+                        MaxLength="512"
+                        Style="{StaticResource TextBoxExtend}"
+                        Text="{Binding Regex, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="用于校验声明值的正则表达式，可留空" />
+                    <TextBox
+                        MinWidth="340"
+                        hc:InfoElement.Title="校验提示"
+                        hc:InfoElement.TitlePlacement="Left"
+                        hc:InfoElement.TitleWidth="90"
+                        MaxLength="256"
+                        Style="{StaticResource TextBoxExtend}"
+                        Text="{Binding RegexDescription, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="正则校验失败时展示的提示信息，可留空" />
+                    <TextBox
+                        MinWidth="340"
+                        hc:InfoElement.Title="说明"
+                        hc:InfoElement.TitlePlacement="Left"
+                        hc:InfoElement.TitleWidth="90"
+                        MaxLength="512"
+                        Style="{StaticResource TextBoxExtend}"
+                        Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
+                </hc:UniformSpacingPanel>
+            </hc:ScrollViewer>
+
+            <hc:UniformSpacingPanel
+                Grid.Row="1"
+                Margin="0,0,20,0"
+                HorizontalAlignment="Right"
+                Orientation="Horizontal"
+                Spacing="10">
+                <Button
+                    hc:IconElement.Geometry="{StaticResource SaveGeometry}"
+                    Command="{Binding SaveCommand}"
+                    Content="{x:Static hc:Lang.Confirm}"
+                    Style="{StaticResource ButtonPrimary}" />
+                <Button
+                    hc:IconElement.Geometry="{StaticResource CloseGeometry}"
+                    Command="{Binding CancelCommand}"
+                    Content="{x:Static hc:Lang.Cancel}"
+                    Style="{StaticResource ButtonDefault}" />
+            </hc:UniformSpacingPanel>
+        </Grid>
+    </hc:DialogContainer>
+</Window>

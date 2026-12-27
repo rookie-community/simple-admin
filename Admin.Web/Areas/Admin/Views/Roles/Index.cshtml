@@ -144,7 +144,8 @@
                 url: urls.list,
                 method: 'get',
                 toolbar: '#roleTableToolbar',
-                defaultToolbar: ['filter', 'print'],
+                // 右侧工具栏：筛选列 / 导出 / 打印 三个默认图标
+                defaultToolbar: ['filter', 'exports', 'print'],
                 // layui 的 'full-N' 表示「视口高度 - N」，N 取表格顶部到视口顶部的距离加底部留白 45
                 height: 'full-' + (Math.ceil($('#roleTable').offset().top) + 45),
                 page: true,
@@ -178,6 +179,7 @@
             var active = {
                 add: function () {
                     layer.open({
+                        id: 'rolesCreateLayer',
                         type: 2,
                         title: '新增角色',
                         content: urls.create,
@@ -188,9 +190,9 @@
                             window.dialogResult = false;
 
                             // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframe = layero.find('iframe')[0];
-                            var submitBtn = iframe && iframe.contentWindow
-                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                            var iframeWin = window[layero.find('iframe')[0]['name']];
+                            var submitBtn = iframeWin && iframeWin.document
+                                ? iframeWin.document.getElementById('roleFormSubmit')
                                 : null;
 
                             if (submitBtn) {
@@ -216,6 +218,7 @@
                     }
 
                     layer.open({
+                        id: 'rolesEditLayer',
                         type: 2,
                         title: '编辑角色 - ' + escapeHtml(row.name),
                         content: urls.edit + '?id=' + encodeURIComponent(row.id),
@@ -226,9 +229,9 @@
                             window.dialogResult = false;
 
                             // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframe = layero.find('iframe')[0];
-                            var submitBtn = iframe && iframe.contentWindow
-                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                            var iframeWin = window[layero.find('iframe')[0]['name']];
+                            var submitBtn = iframeWin && iframeWin.document
+                                ? iframeWin.document.getElementById('roleFormSubmit')
                                 : null;
 
                             if (submitBtn) {
@@ -262,7 +265,9 @@
                 },
 
                 permission: function (row) {
+                    // 权限配置不再经过独立的权限管理页，直接打开权限树弹层
                     layer.open({
+                        id: 'rolesPermissionLayer',
                         type: 2,
                         title: '角色权限 - ' + escapeHtml(row.name),
                         content: urls.permission + '?providerName=R&providerKey=' + encodeURIComponent(row.name)
@@ -274,9 +279,9 @@
                             window.dialogResult = false;
 
                             // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframe = layero.find('iframe')[0];
-                            var submitBtn = iframe && iframe.contentWindow
-                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                            var iframeWin = window[layero.find('iframe')[0]['name']];
+                            var submitBtn = iframeWin && iframeWin.document
+                                ? iframeWin.document.getElementById('permissionFormSubmit')
                                 : null;
 
                             if (submitBtn) {

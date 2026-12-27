@@ -1,0 +1,133 @@
+@model VerifyEmailViewModel
+@{
+    ViewData["Title"] = "邮箱验证";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="renderer" content="webkit">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>邮箱验证 - ADMIN-UI-PRO</title>
+    <link href="/lib/layui-admin/layui/css/layui.css" rel="stylesheet">
+    <link href="/lib/layui-admin/admin-ui/css/login.css" rel="stylesheet">
+</head>
+<body class="layui-layout-body">
+    <div class="layadmin-user-login layadmin-user-display-show" id="LAY-user-login">
+        <div class="layadmin-user-login-main">
+            <div class="layadmin-user-login-box layadmin-user-login-header">
+                <h2>ADMIN-UI-PRO</h2>
+                <p>邮箱验证</p>
+            </div>
+            <div class="layadmin-user-login-box layadmin-user-login-body layui-form">
+                <div class="layui-form-item">
+                    <label class="layadmin-user-login-icon layui-icon layui-icon-group" for="ve-tenant"></label>
+                    <input type="text" name="Tenant" id="ve-tenant" placeholder="租户名称（留空为宿主）" autocomplete="organization" class="layui-input" value="@Model.Tenant">
+                </div>
+                <div class="layui-form-item">
+                    <label class="layadmin-user-login-icon layui-icon layui-icon-email" for="ve-email"></label>
+                    <input type="email" name="Email" id="ve-email" placeholder="注册邮箱" autocomplete="email" class="layui-input" value="@Model.Email">
+                </div>
+                <div class="layui-form-item" style="margin-bottom:20px;">
+                    <label class="layadmin-user-login-icon layui-icon layui-icon-vercode" for="ve-code"></label>
+                    <input type="text" name="Code" id="ve-code" maxlength="6" placeholder="6 位验证码" autocomplete="one-time-code" class="layui-input" style="padding-right:120px;">
+                    <button type="button" id="btnSendCode" class="layui-btn layui-btn-primary" style="position:absolute;right:0;top:0;height:38px;">发送验证码</button>
+                </div>
+                <div class="layui-form-item">
+                    <button id="btnVerify" class="layui-btn layui-btn-fluid">确认验证</button>
+                </div>
+                <div class="layui-word-aux layui-font-12" style="text-align:center;margin-bottom:10px;">
+                    验证码将发送至注册邮箱，30 分钟内有效。
+                </div>
+                <div class="layui-form-item" style="text-align:center;">
+                    <a href="@Url.Action("Login", "Account")" class="layadmin-user-jump-change" style="display:inline;">返回登录</a>
+                </div>
+            </div>
+        </div>
+        <div class="layadmin-user-login-footer">
+            <p>© 2026 ADMIN-UI-PRO</p>
+        </div>
+    </div>
+
+    <script src="/lib/layui-admin/layui/layui.js"></script>
+    <script>
+        layui.use(['layer'], function () {
+            var layer = layui.layer;
+            var $ = layui.jquery;
+
+            function payload(extra) {
+                return $.extend({
+                    email: $('#ve-email').val().trim(),
+                    tenant: $('#ve-tenant').val().trim()
+                }, extra || {});
+            }
+
+            var countdownTimer = null;
+            function startCountdown() {
+                var seconds = 60;
+                var $btn = $('#btnSendCode').addClass('layui-btn-disabled').prop('disabled', true);
+                $btn.text(seconds + ' 秒');
+                countdownTimer = setInterval(function () {
+                    seconds--;
+                    if (seconds <= 0) {
+                        clearInterval(countdownTimer);
+                        $btn.removeClass('layui-btn-disabled').prop('disabled', false).text('发送验证码');
+                    } else {
+                        $btn.text(seconds + ' 秒');
+                    }
+                }, 1000);
+            }
+
+            $('#btnSendCode').on('click', function () {
+                var email = $('#ve-email').val().trim();
+                if (!email) { layer.msg('请输入注册邮箱', { icon: 2 }); return; }
+                var loading = layer.load(1);
+                $.ajax({
+                    url: '@Url.Action("SendVerifyEmailCode", "Account")',
+                    type: 'POST',
+                    data: payload(),
+                    dataType: 'json',
+                    success: function (res) {
+                        if (res && res.success) {
+                            layer.msg(res.message || '验证码已发送', { icon: 1 });
+                            startCountdown();
+                        } else {
+                            layer.msg((res && res.message) || '发送失败', { icon: 2 });
+                        }
+                    },
+                    complete: function () { layer.close(loading); }
+                });
+            });
+
+            $('#btnVerify').on('click', function () {
+                var email = $('#ve-email').val().trim();
+                var code = $('#ve-code').val().trim();
+                if (!email || !code) { layer.msg('请输入邮箱和验证码', { icon: 2 }); return; }
+                var loading = layer.load(1);
+                $.ajax({
+                    url: '@Url.Action("VerifyEmail", "Account")',
+                    type: 'POST',
+                    data: payload({ code: code }),
+                    dataType: 'json',
+                    success: function (res) {
+                        layer.close(loading);
+                        if (res && res.success) {
+                            layer.msg(res.message || '验证成功', { icon: 1, time: 1500 }, function () {
+                                location.href = '@Url.Action("Login", "Account")';
+                            });
+                        } else {
+                            layer.msg((res && res.message) || '验证失败', { icon: 2 });
+                        }
+                    },
+                    error: function () {
+                        layer.close(loading);
+                        layer.msg('网络异常，请稍后重试', { icon: 2 });
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>

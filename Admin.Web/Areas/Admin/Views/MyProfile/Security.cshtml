@@ -1,0 +1,331 @@
+@model MySecurityViewModel
+@{
+    ViewData["Title"] = "安全中心";
+    Layout = null;
+
+    var area = new { area = "Admin" };
+    var info = Model.Info;
+    var prefs = Model.Preferences;
+}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="renderer" content="webkit" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>安全中心 - ADMIN-UI-PRO</title>
+    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
+    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
+    <link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body class="layui-fluid" style="padding:10px;">
+
+    <div class="layui-row layui-col-space10">
+
+        <div class="layui-col-md6">
+
+            <div class="layui-card">
+                <div class="layui-card-header">邮箱验证</div>
+                <div class="layui-card-body">
+                    <div style="margin-bottom:10px;">
+                        当前邮箱：
+                        @if (string.IsNullOrWhiteSpace(info.Email))
+                        {
+                            <span class="layui-badge layui-bg-gray">未填写</span>
+                        }
+                        else
+                        {
+                            <span>@info.Email</span>
+                            if (info.EmailConfirmed)
+                            {
+                                <span class="layui-badge layui-bg-green">已验证</span>
+                            }
+                            else
+                            {
+                                <span class="layui-badge layui-bg-orange">未验证</span>
+                            }
+                        }
+                    </div>
+
+                    @if (!info.EmailConfirmed && !string.IsNullOrWhiteSpace(info.Email))
+                    {
+                        <div class="layui-form-item" style="margin-bottom:10px;">
+                            <div class="layui-input-inline" style="width:200px;">
+                                <input type="text" id="emailCode" maxlength="6" placeholder="6 位邮箱验证码" class="layui-input" autocomplete="one-time-code" />
+                            </div>
+                            <button type="button" class="layui-btn layui-btn-primary" id="btnSendEmailCode">发送验证码</button>
+                            <button type="button" class="layui-btn" id="btnConfirmEmail">确认验证</button>
+                        </div>
+                        <div class="layui-word-aux layui-font-12">验证码发送至当前邮箱，30 分钟内有效；修改邮箱后需重新验证。</div>
+                    }
+                    else if (string.IsNullOrWhiteSpace(info.Email))
+                    {
+                        <div class="layui-word-aux">请先在「个人资料」中填写并保存邮箱地址。</div>
+                    }
+                </div>
+            </div>
+
+            <div class="layui-card">
+                <div class="layui-card-header">手机号验证</div>
+                <div class="layui-card-body">
+                    <div style="margin-bottom:10px;">
+                        当前手机号：
+                        @if (string.IsNullOrWhiteSpace(info.PhoneNumber))
+                        {
+                            <span class="layui-badge layui-bg-gray">未填写</span>
+                        }
+                        else
+                        {
+                            <span>@info.PhoneNumber</span>
+                            if (info.PhoneNumberConfirmed)
+                            {
+                                <span class="layui-badge layui-bg-green">已验证</span>
+                            }
+                            else
+                            {
+                                <span class="layui-badge layui-bg-orange">未验证</span>
+                            }
+                        }
+                    </div>
+
+                    @if (!info.PhoneNumberConfirmed && !string.IsNullOrWhiteSpace(info.PhoneNumber))
+                    {
+                        <div class="layui-form-item" style="margin-bottom:10px;">
+                            <div class="layui-input-inline" style="width:200px;">
+                                <input type="text" id="phoneCode" maxlength="6" placeholder="6 位手机验证码" class="layui-input" autocomplete="one-time-code" />
+                            </div>
+                            <button type="button" class="layui-btn layui-btn-primary" id="btnSendPhoneCode">发送验证码</button>
+                            <button type="button" class="layui-btn" id="btnConfirmPhone">确认验证</button>
+                        </div>
+                        <div class="layui-word-aux layui-font-12">
+                            短信验证码为一次性随机码，请尽快使用。未接入短信服务商时，验证码会记录在服务端日志（开发模式）。
+                        </div>
+                    }
+                    else if (string.IsNullOrWhiteSpace(info.PhoneNumber))
+                    {
+                        <div class="layui-word-aux">请先在「个人资料」中填写并保存手机号。</div>
+                    }
+                </div>
+            </div>
+
+            <div class="layui-card">
+                <div class="layui-card-header">偏好设置（仅对当前帐号生效）</div>
+                <div class="layui-card-body">
+                    <form class="layui-form" id="prefForm">
+                        <div class="layui-form-item">
+                            <label class="layui-form-label" style="width:80px;">时区</label>
+                            <div class="layui-input-block" style="margin-left:110px;">
+                                <select name="TimeZone">
+                                    <option value="">跟随系统默认</option>
+                                    @foreach (var tz in prefs.TimeZones)
+                                    {
+                                        if (tz.Value == prefs.TimeZone)
+                                        {
+                                            <option value="@tz.Value" selected>@tz.DisplayName</option>
+                                        }
+                                        else
+                                        {
+                                            <option value="@tz.Value">@tz.DisplayName</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label" style="width:80px;">界面语言</label>
+                            <div class="layui-input-block" style="margin-left:110px;">
+                                <select name="DefaultLanguage">
+                                    <option value="">跟随系统默认</option>
+                                    @foreach (var lang in prefs.Languages)
+                                    {
+                                        if (lang.Value == prefs.DefaultLanguage)
+                                        {
+                                            <option value="@lang.Value" selected>@lang.DisplayName</option>
+                                        }
+                                        else
+                                        {
+                                            <option value="@lang.Value">@lang.DisplayName</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="layui-form-item">
+                            <div class="layui-input-block" style="margin-left:110px;">
+                                <button type="button" class="layui-btn" id="btnSavePref">保存偏好</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="layui-col-md6">
+
+            <div class="layui-card">
+                <div class="layui-card-header">
+                    我的登录会话
+                    <button type="button" class="layui-btn layui-btn-xs layui-btn-danger" id="btnRevokeOthers" style="float:right;margin-top:2px;">
+                        注销其他会话
+                    </button>
+                </div>
+                <div class="layui-card-body" style="padding:0;">
+                    <table class="layui-table" lay-size="sm" style="margin:0;">
+                        <thead>
+                            <tr>
+                                <th>设备 / 客户端</th>
+                                <th>IP</th>
+                                <th>登录时间</th>
+                                <th>最近活动</th>
+                                <th width="90">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.Sessions.Count == 0)
+                            {
+                                <tr><td colspan="5" style="text-align:center;" class="layui-word-aux">暂无会话记录</td></tr>
+                            }
+                            @foreach (var s in Model.Sessions)
+                            {
+                                <tr>
+                                    <td>
+                                        @s.Device
+                                        @if (s.IsCurrent)
+                                        {
+                                            <span class="layui-badge layui-bg-green">当前</span>
+                                        }
+                                        <div class="layui-word-aux layui-font-12" title="@s.DeviceInfo">@(string.IsNullOrWhiteSpace(s.DeviceInfo) ? "" : (s.DeviceInfo!.Length > 46 ? s.DeviceInfo.Substring(0, 46) + "…" : s.DeviceInfo))</div>
+                                    </td>
+                                    <td>@(string.IsNullOrWhiteSpace(s.IpAddresses) ? "—" : s.IpAddresses)</td>
+                                    <td>@s.SignedIn.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                                    <td>@(s.LastAccessed?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "—")</td>
+                                    <td>
+                                        <button type="button" class="layui-btn layui-btn-xs layui-btn-danger js-revoke-session" data-session="@s.SessionId">注销</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="layui-card">
+                <div class="layui-card-header">我的安全日志（最近 20 条，共 @Model.LogsTotalCount 条）</div>
+                <div class="layui-card-body" style="padding:0;">
+                    <table class="layui-table" lay-size="sm" style="margin:0;">
+                        <thead>
+                            <tr>
+                                <th>时间</th>
+                                <th>动作</th>
+                                <th>IP</th>
+                                <th>来源</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.Logs.Count == 0)
+                            {
+                                <tr><td colspan="4" style="text-align:center;" class="layui-word-aux">暂无安全日志</td></tr>
+                            }
+                            @foreach (var log in Model.Logs)
+                            {
+                                <tr>
+                                    <td>@log.CreationTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                    <td>@(string.IsNullOrWhiteSpace(log.Action) ? "—" : log.Action)</td>
+                                    <td>@(string.IsNullOrWhiteSpace(log.ClientIpAddress) ? "—" : log.ClientIpAddress)</td>
+                                    <td title="@log.BrowserInfo">@(string.IsNullOrWhiteSpace(log.BrowserInfo) ? "—" : (log.BrowserInfo!.Length > 28 ? log.BrowserInfo.Substring(0, 28) + "…" : log.BrowserInfo))</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/lib/layui-admin/layui/layui.js"></script>
+    <script>
+        layui.use(['layer', 'form'], function () {
+            var $ = layui.jquery;
+            var layer = layui.layer;
+            var form = layui.form;
+
+            var urls = {
+                sendEmail: '@Url.Action("SendEmailConfirmCode", "MyProfile", area)',
+                confirmEmail: '@Url.Action("ConfirmEmailCode", "MyProfile", area)',
+                sendPhone: '@Url.Action("SendPhoneConfirmCode", "MyProfile", area)',
+                confirmPhone: '@Url.Action("ConfirmPhoneCode", "MyProfile", area)',
+                revokeSession: '@Url.Action("RevokeSession", "MyProfile", area)',
+                revokeOthers: '@Url.Action("RevokeOtherSessions", "MyProfile", area)',
+                savePref: '@Url.Action("SavePreferences", "MyProfile", area)'
+            };
+
+            function post(url, data, onSuccess) {
+                var loading = layer.load(2, { shade: 0.1 });
+                $.ajax({
+                    url: url,
+                    type: 'POST',
+                    data: data || {},
+                    dataType: 'json',
+                    success: function (res) {
+                        layer.close(loading);
+                        if (res && res.code === 0) {
+                            layer.msg(res.msg || '操作成功', { icon: 1, time: 1200 }, function () {
+                                if (onSuccess) { onSuccess(res); }
+                            });
+                        } else {
+                            layer.msg((res && res.msg) || '操作失败', { icon: 2 });
+                        }
+                    },
+                    error: function () {
+                        layer.close(loading);
+                        layer.msg('网络异常，请稍后重试', { icon: 2 });
+                    }
+                });
+            }
+
+            $('#btnSendEmailCode').on('click', function () {
+                post(urls.sendEmail, {}, function () { });
+            });
+
+            $('#btnConfirmEmail').on('click', function () {
+                var code = $('#emailCode').val().trim();
+                if (!code) { layer.msg('请输入邮箱验证码', { icon: 2 }); return; }
+                post(urls.confirmEmail, { Code: code }, function () { location.reload(); });
+            });
+
+            $('#btnSendPhoneCode').on('click', function () {
+                post(urls.sendPhone, {}, function () { });
+            });
+
+            $('#btnConfirmPhone').on('click', function () {
+                var code = $('#phoneCode').val().trim();
+                if (!code) { layer.msg('请输入手机验证码', { icon: 2 }); return; }
+                post(urls.confirmPhone, { Code: code }, function () { location.reload(); });
+            });
+
+            $(document).on('click', '.js-revoke-session', function () {
+                var sessionId = $(this).data('session');
+                layer.confirm('确定注销该会话？', { icon: 3, title: '提示' }, function (index) {
+                    layer.close(index);
+                    post(urls.revokeSession, { SessionId: sessionId }, function () { location.reload(); });
+                });
+            });
+
+            $('#btnRevokeOthers').on('click', function () {
+                layer.confirm('确定注销除当前会话外的其他全部会话？', { icon: 3, title: '提示' }, function (index) {
+                    layer.close(index);
+                    post(urls.revokeOthers, {}, function () { location.reload(); });
+                });
+            });
+
+            $('#btnSavePref').on('click', function () {
+                post(urls.savePref, {
+                    TimeZone: $('select[name="TimeZone"]').val(),
+                    DefaultLanguage: $('select[name="DefaultLanguage"]').val()
+                }, function () { location.reload(); });
+            });
+        });
+    </script>
+</body>
+</html>

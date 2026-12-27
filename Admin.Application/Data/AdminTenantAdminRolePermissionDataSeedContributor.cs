@@ -24,13 +24,14 @@ namespace Admin.Data;
 ///    <c>SettingManagement.AllowChangingEmailSettings</c> 定义为
 ///    <c>SettingManagement.Enable</c> 的子 Feature，默认 "false"、isAvailableToHost=false，
 ///    因此租户侧 Emailing 恒为 disabled → 设置管理 403（实测 QA 现象）；
-///  - 租户 admin 角色的权限由 ABP 内置播种按「全部已启用权限」授予（宿主 21 / 租户 13 即此口径），
+///  - 租户 admin 角色的权限由 ABP 内置播种按「全部已启用权限」授予（宿主 29 / 租户 21 即此口径，
+///    宿主 29 项含任务调度 8 项；租户可见权限集合不含仅宿主可见的租户管理类权限），
 ///    Feature 打开后 Emailing / Emailing.Test 随之进入已启用集合并被授予，
 ///    因此这里<b>不需要</b>再显式授权（显式授权反而会与内置播种重复插入，
 ///    触发 AbpPermissionGrants 唯一索引冲突）。
 ///
-/// 红线（C-1 权限基线冻结）：宿主上下文（TenantId == null）直接返回；
-/// 不新增权限定义、不写宿主 admin 角色的授权，21 项冻结集合零改动。
+/// 权限基线（原 C-1 冻结已随任务调度需求调整）：宿主上下文（TenantId == null）直接返回；
+/// 本贡献者不写宿主 admin 角色的授权（宿主 29 项基线由任务调度权限贡献者负责补齐）。
 /// </summary>
 public class AdminTenantAdminRolePermissionDataSeedContributor : IDataSeedContributor, ITransientDependency
 {
@@ -48,7 +49,7 @@ public class AdminTenantAdminRolePermissionDataSeedContributor : IDataSeedContri
     [UnitOfWork]
     public virtual async Task SeedAsync(DataSeedContext context)
     {
-        // 宿主播种不动：只改租户主体的 Feature 值，宿主 admin 的 21 项基线保持冻结
+        // 宿主播种不动：只改租户主体的 Feature 值
         var tenantId = context.TenantId ?? _currentTenant.Id;
 
         if (tenantId == null)

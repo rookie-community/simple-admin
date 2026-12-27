@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using Admin.Permissions;
+using Microsoft.AspNetCore.Authorization;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -9,7 +10,7 @@ using Volo.Abp.AuditLogging;
 
 namespace Admin.AuditLogs
 {
-    [Authorize]
+    [Authorize(AdminPermissions.AuditLogs)]
     public class AuditLogAppService : ApplicationService, IAuditLogAppService
     {
         private readonly IAuditLogRepository _auditLogRepository;

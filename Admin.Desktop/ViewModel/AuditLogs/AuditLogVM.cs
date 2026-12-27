@@ -1,4 +1,5 @@
 ﻿using Admin.AuditLogs;
+using Admin.Permissions;
 using Admin.Desktop.Tools;
 using Admin.Desktop.View.AuditLogs;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -123,8 +124,8 @@ namespace Admin.Desktop.ViewModel.AuditLogs
         /// </summary>
         private static readonly Dictionary<string, string> BtnPermissionMap = new()
         {
-            { "Export", string.Empty },
-            { "Detail", string.Empty },
+            { "Export", AdminPermissions.AuditLogs },
+            { "Detail", AdminPermissions.AuditLogs },
         };
 
         [RelayCommand]

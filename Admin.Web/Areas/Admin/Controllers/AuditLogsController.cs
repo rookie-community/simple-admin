@@ -1,3 +1,4 @@
+using Admin.Permissions;
 using Admin.AuditLogs;
 using Admin.Web.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -12,7 +13,7 @@ namespace Admin.Web.Areas.Admin.Controllers;
 /// 列表页按时间 / 操作人 / 地址 / 方法 / 状态码 / 耗时筛选，行内的「查看详情」以 iframe 弹层打开只读详情页。
 /// </summary>
 [Area("Admin")]
-[Authorize]
+[Authorize(AdminPermissions.AuditLogs)]
 public class AuditLogsController : AbpController
 {
     private readonly IAuditLogAppService _auditLogAppService;

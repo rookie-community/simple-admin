@@ -69,14 +69,6 @@
         </div>
     </div>
 
-    <script type="text/html" id="securityLogToolbar">
-        <div class="layui-btn-container">
-            <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" data-type="reload">
-                <i class="layui-icon layui-icon-refresh-3"></i> 刷新
-            </button>
-        </div>
-    </script>
-
     <script type="text/html" id="securityLogRowToolbar">
         <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="detail">
             <i class="layui-icon layui-icon-form"></i> 详情
@@ -85,7 +77,9 @@
 
     <script src="~/lib/layui-admin/layui/layui.js"></script>
     <script>
-        layui.use(['table', 'form', 'laydate', 'layer'], function () {
+        layui.config({
+            base: '/lib/layui-admin/'
+        }).use(['index', 'table', 'form', 'laydate', 'layer'], function () {
             var $ = layui.$;
             var table = layui.table;
             var layer = layui.layer;
@@ -128,8 +122,16 @@
                 id: 'securityLogTable',
                 url: urls.list,
                 method: 'get',
-                toolbar: '#securityLogToolbar',
-                defaultToolbar: ['filter'],
+                // layui 只在配置了 toolbar 时才渲染表格头部工具栏容器；true 表示左侧不放按钮，
+                // 右侧的默认图标（筛选列 / 导出 / 打印 / 刷新）由 defaultToolbar 提供
+                toolbar: true,
+                // 右侧工具栏：筛选列 / 导出 / 打印 三个默认图标 + 刷新
+                defaultToolbar: [
+                    'filter',
+                    'exports',
+                    'print',
+                    { layEvent: 'refresh', icon: 'layui-icon-refresh-3', title: '刷新' }
+                ],
                 // layui 的 'full-N' 表示「视口高度 - N」，N 取表格顶部到视口顶部的距离加底部留白 45
                 height: 'full-' + (Math.ceil($('#securityLogTable').offset().top) + 45),
                 page: true,
@@ -155,6 +157,13 @@
                 return false;
             });
 
+            // 右侧工具栏的默认图标（筛选列 / 导出 / 打印）由 layui 内置处理，自定义的刷新在这里接管
+            table.on('toolbar(securityLogTable)', function (obj) {
+                if (obj.event === 'refresh') {
+                    tableIns.reload();
+                }
+            });
+
             table.on('tool(securityLogTable)', function (obj) {
                 if (obj.event !== 'detail') {
                     return;
@@ -176,9 +185,7 @@
             $(document).on('click', '[data-type]', function () {
                 var type = $(this).data('type');
 
-                if (type === 'reload') {
-                    tableIns.reload();
-                } else if (type === 'reset') {
+                if (type === 'reset') {
                     $('#securityLogTable').closest('.layui-card').find('input, select').val('');
                     form.render('select');
                     tableIns.reload({ where: {}, page: { curr: 1 } });

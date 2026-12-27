@@ -27,7 +27,8 @@
                     <Button
                         hc:IconElement.Geometry="{StaticResource AddGeometry}"
                         Command="{Binding AddRootCommand}"
-                        Content="添加根机构" />
+                        Content="添加根机构"
+                        Visibility="{Binding BtnPerms[AddRoot]}" />
                 </ToolBar>
                 <TreeView
                     x:Name="OrganizationTree"
@@ -46,19 +47,22 @@
                                         Command="{Binding DataContext.AddChildCommand, RelativeSource={RelativeSource AncestorType=TreeView}}"
                                         CommandParameter="{Binding}"
                                         Style="{StaticResource ButtonPrimary.Small}"
-                                        ToolTip="添加子机构" />
+                                        ToolTip="添加子机构"
+                                        Visibility="{Binding DataContext.BtnPerms[AddChild], RelativeSource={RelativeSource AncestorType=TreeView}}" />
                                     <Button
                                         hc:IconElement.Geometry="{StaticResource DropperGeometry}"
                                         Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=TreeView}}"
                                         CommandParameter="{Binding}"
                                         Style="{StaticResource ButtonWarning.Small}"
-                                        ToolTip="编辑" />
+                                        ToolTip="编辑"
+                                        Visibility="{Binding DataContext.BtnPerms[Edit], RelativeSource={RelativeSource AncestorType=TreeView}}" />
                                     <Button
                                         hc:IconElement.Geometry="{StaticResource DeleteFillCircleGeometry}"
                                         Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=TreeView}}"
                                         CommandParameter="{Binding}"
                                         Style="{StaticResource ButtonDanger.Small}"
-                                        ToolTip="删除" />
+                                        ToolTip="删除"
+                                        Visibility="{Binding DataContext.BtnPerms[Delete], RelativeSource={RelativeSource AncestorType=TreeView}}" />
                                 </hc:UniformSpacingPanel>
                             </StackPanel>
                         </HierarchicalDataTemplate>
@@ -79,7 +83,8 @@
                             <Button
                                 hc:IconElement.Geometry="{StaticResource AddGeometry}"
                                 Command="{Binding AddMemberCommand}"
-                                Content="添加成员" />
+                                Content="添加成员"
+                                Visibility="{Binding BtnPerms[AddMember]}" />
                         </ToolBar>
                         <uc:PaginationPlus
                             Margin="1"
@@ -107,7 +112,8 @@
                                                     Command="{Binding DataContext.DeleteMemberCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                     CommandParameter="{Binding}"
                                                     Content="删除"
-                                                    Style="{StaticResource ButtonDanger.Small}" />
+                                                    Style="{StaticResource ButtonDanger.Small}"
+                                                    Visibility="{Binding DataContext.BtnPerms[DeleteMember], RelativeSource={RelativeSource AncestorType=DataGrid}}" />
                                             </hc:UniformSpacingPanel>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
@@ -122,7 +128,8 @@
                             <Button
                                 hc:IconElement.Geometry="{StaticResource AddGeometry}"
                                 Command="{Binding AddRoleCommand}"
-                                Content="添加角色" />
+                                Content="添加角色"
+                                Visibility="{Binding BtnPerms[AddRole]}" />
                         </ToolBar>
                         <uc:PaginationPlus
                             Margin="1"
@@ -149,7 +156,8 @@
                                                     Command="{Binding DataContext.DeleteRoleCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                     CommandParameter="{Binding}"
                                                     Content="删除"
-                                                    Style="{StaticResource ButtonDanger.Small}" />
+                                                    Style="{StaticResource ButtonDanger.Small}"
+                                                    Visibility="{Binding DataContext.BtnPerms[DeleteRole], RelativeSource={RelativeSource AncestorType=DataGrid}}" />
                                             </hc:UniformSpacingPanel>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>

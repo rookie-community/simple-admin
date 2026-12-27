@@ -1,198 +1,281 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using Admin.Jobs;
+using Admin.Permissions;
 using Admin.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Volo.Abp.AspNetCore.Mvc;
+using Volo.Abp.Authorization.Permissions;
 
 namespace Admin.Web.Areas.Admin.Controllers;
 
 /// <summary>
-/// 定时任务（Quartz）。
-/// 列表读取运行中的作业与触发器，支持新增、编辑（改 Cron 与说明）、暂停 / 恢复、立即执行一次与删除；
-/// 新增与编辑都以 iframe 弹层 + 独立表单页完成。
+/// 定时任务（自建页面，替代 Quartz 官方 Dashboard）：
+/// 任务配置持久化在 AppJobConfigs 表，执行日志持久化在 AppJobLogs 表。
+/// GET 渲染页面 / 提供表格数据 / 提供独立表单页，POST 一律为 AJAX 提交；
+/// 新增与编辑以 iframe 弹层 + 独立表单页完成，执行日志以 iframe 弹窗查看。
 /// </summary>
 [Area("Admin")]
-[Authorize]
+[Authorize(AdminPermissions.Scheduler)]
 public class JobsController : AbpController
 {
     private readonly IJobAppService _jobAppService;
+    private readonly IPermissionChecker _permissionChecker;
 
-    public JobsController(IJobAppService jobAppService)
+    public JobsController(IJobAppService jobAppService, IPermissionChecker permissionChecker)
     {
         _jobAppService = jobAppService;
+        _permissionChecker = permissionChecker;
     }
 
+    /// <summary>任务列表页。</summary>
+    [HttpGet]
     public async Task<IActionResult> Index()
     {
-        var types = await _jobAppService.GetTypesAsync();
-
         var model = new JobIndexViewModel
         {
-            JobTypes = types.Select(ToOption).ToList()
+            CanCreate = await _permissionChecker.IsGrantedAsync(AdminPermissions.SchedulerActions.Create),
+            CanUpdate = await _permissionChecker.IsGrantedAsync(AdminPermissions.SchedulerActions.Update),
+            CanDelete = await _permissionChecker.IsGrantedAsync(AdminPermissions.SchedulerActions.Delete),
+            CanToggle = await _permissionChecker.IsGrantedAsync(AdminPermissions.SchedulerActions.Toggle),
+            CanRunOnce = await _permissionChecker.IsGrantedAsync(AdminPermissions.SchedulerActions.RunOnce),
+            CanViewLogs = await _permissionChecker.IsGrantedAsync(AdminPermissions.SchedulerActions.ViewLogs)
         };
 
         return View(model);
     }
 
-    /// <summary>全部作业与触发器（数量少，不分页）。</summary>
+    /// <summary>分页查询任务配置（layui table 数据源）。</summary>
     [HttpGet]
-    public async Task<LayuiResult> GetList()
+    public async Task<LayuiResult> GetList([FromQuery] string? filter = null, [FromQuery] int page = 1, [FromQuery] int limit = 10)
     {
-        var jobs = await _jobAppService.GetListAsync();
+        var result = await _jobAppService.GetListAsync(new GetJobConfigsInput
+        {
+            Filter = filter,
+            SkipCount = (Math.Max(page, 1) - 1) * limit,
+            MaxResultCount = limit
+        });
 
-        return LayuiResult.OkTable(jobs.Count, jobs);
+        return LayuiResult.OkTable(result.TotalCount, result.Items);
     }
 
     /// <summary>新增任务表单页。</summary>
     [HttpGet]
+    [Authorize(AdminPermissions.SchedulerActions.Create)]
     public async Task<IActionResult> Create()
     {
-        var types = await _jobAppService.GetTypesAsync();
-        var first = types.FirstOrDefault();
-
-        var model = new JobFormDto
-        {
-            Group = ScheduledJobSeeder.DefaultGroup,
-            JobTypeName = first?.TypeName,
-            CronExpression = first?.DefaultCron,
-            JobTypes = types.Select(ToOption).ToList()
-        };
-
-        return View(model);
+        return View(await _jobAppService.GetCreateFormAsync());
     }
 
-    /// <summary>编辑任务表单页（只能改 Cron 与说明）。</summary>
+    /// <summary>编辑任务表单页（任务名称 / 分组只读）。</summary>
     [HttpGet]
-    public async Task<IActionResult> Edit(string name, string? group = null)
+    [Authorize(AdminPermissions.SchedulerActions.Update)]
+    public async Task<IActionResult> Edit(Guid id)
     {
-        var jobs = await _jobAppService.GetListAsync();
+        var form = await _jobAppService.GetEditFormAsync(id);
 
-        var job = jobs.FirstOrDefault(x =>
-                      string.Equals(x.Name, name, StringComparison.Ordinal) && x.Group == ResolveGroup(group))
-                  ?? jobs.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.Ordinal));
-
-        if (job is null)
+        if (form is null)
         {
-            return View("ErrorPage", "任务不存在，可能已被其它会话删除，请刷新列表");
+            return View("ErrorPage", "任务不存在，可能已被删除，请刷新列表");
         }
 
-        var model = new JobFormDto
-        {
-            Name = job.Name,
-            Group = job.Group,
-            JobTypeName = job.JobTypeName,
-            CronExpression = job.CronExpression,
-            Description = job.Description,
-            JobTypes = (await _jobAppService.GetTypesAsync()).Select(ToOption).ToList()
-        };
-
-        return View(model);
-    }
-
-    /// <summary>任务详情（只读弹层）。</summary>
-    [HttpGet]
-    public async Task<IActionResult> Detail(string name, string? group = null)
-    {
-        var jobs = await _jobAppService.GetListAsync();
-
-        var job = jobs.FirstOrDefault(x =>
-                      string.Equals(x.Name, name, StringComparison.Ordinal) && x.Group == ResolveGroup(group))
-                  ?? jobs.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.Ordinal));
-
-        if (job is null)
-        {
-            return View("ErrorPage", "任务不存在，可能已被其它会话删除，请刷新列表");
-        }
-
-        return View(job);
+        return View(form);
     }
 
     /// <summary>新增任务。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public async Task<LayuiResult> Create(JobSaveInput input)
+    [Authorize(AdminPermissions.SchedulerActions.Create)]
+    public async Task<LayuiResult> Create(CreateJobConfigInput input)
     {
-        if (string.IsNullOrWhiteSpace(input.JobTypeName))
+        if (!ModelState.IsValid)
         {
-            return LayuiResult.Error("请选择作业类型");
+            return LayuiResult.Error(FirstModelError());
         }
 
-        await _jobAppService.CreateAsync(new CreateJobInput
-        {
-            Name = input.Name,
-            Group = input.Group,
-            JobTypeName = input.JobTypeName,
-            CronExpression = input.CronExpression,
-            Description = input.Description
-        });
+        await _jobAppService.CreateAsync(input);
 
         return LayuiResult.Ok("任务创建成功");
     }
 
-    /// <summary>编辑任务（改 Cron 与说明）。</summary>
+    /// <summary>编辑任务（显示名称 / 作业类型 / Cron / 说明 / 状态）。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public async Task<LayuiResult> Update(JobSaveInput input)
+    [Authorize(AdminPermissions.SchedulerActions.Update)]
+    public async Task<LayuiResult> Update(UpdateJobConfigInput input)
     {
-        await _jobAppService.UpdateAsync(new UpdateJobInput
+        if (!ModelState.IsValid)
         {
-            Name = input.Name,
-            Group = input.Group,
-            CronExpression = input.CronExpression,
-            Description = input.Description
-        });
+            return LayuiResult.Error(FirstModelError());
+        }
+
+        await _jobAppService.UpdateAsync(input);
 
         return LayuiResult.Ok("任务已更新");
     }
 
-    /// <summary>暂停任务。</summary>
+    /// <summary>删除任务（同时删除执行日志并从调度器移除）。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public async Task<LayuiResult> Pause(JobActionInput input)
+    [Authorize(AdminPermissions.SchedulerActions.Delete)]
+    public async Task<LayuiResult> Delete(Guid id)
     {
-        await _jobAppService.PauseAsync(new JobKeyInput { Name = input.Name, Group = input.Group });
+        if (id == Guid.Empty)
+        {
+            return LayuiResult.Error("请先选中要删除的任务");
+        }
 
-        return LayuiResult.Ok("任务已暂停");
+        var count = await _jobAppService.DeleteAsync(new DeleteJobConfigsInput
+        {
+            Ids = new List<Guid> { id }
+        });
+
+        return LayuiResult.Ok(count == 1 ? "任务已删除" : $"已删除 {count} 个任务");
     }
 
-    /// <summary>恢复任务。</summary>
+    /// <summary>批量删除任务（ids 为逗号分隔的主键串）。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public async Task<LayuiResult> Resume(JobActionInput input)
+    [Authorize(AdminPermissions.SchedulerActions.Delete)]
+    public async Task<LayuiResult> BatchDelete(string? ids)
     {
-        await _jobAppService.ResumeAsync(new JobKeyInput { Name = input.Name, Group = input.Group });
+        var idList = ParseIds(ids);
 
-        return LayuiResult.Ok("任务已恢复");
+        if (idList.Count == 0)
+        {
+            return LayuiResult.Error("请先勾选要删除的任务");
+        }
+
+        var count = await _jobAppService.DeleteAsync(new DeleteJobConfigsInput { Ids = idList });
+
+        return LayuiResult.Ok(count == 1 ? "任务已删除" : $"已删除 {count} 个任务");
     }
 
-    /// <summary>立即执行一次。</summary>
+    /// <summary>批量启动（启用后重新注册进调度器）。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public async Task<LayuiResult> TriggerNow(JobActionInput input)
-    {
-        await _jobAppService.TriggerNowAsync(new JobKeyInput { Name = input.Name, Group = input.Group });
+    [Authorize(AdminPermissions.SchedulerActions.Toggle)]
+    public Task<LayuiResult> BatchEnable(string? ids) => SetEnabledAsync(ids, true);
 
-        return LayuiResult.Ok("已触发一次执行，稍后可在日志中查看结果");
-    }
-
-    /// <summary>删除任务（连带删除它的触发器）。</summary>
+    /// <summary>批量暂停（停用后从调度器移除）。</summary>
     [HttpPost]
     [IgnoreAntiforgeryToken]
-    public async Task<LayuiResult> Delete(JobActionInput input)
-    {
-        await _jobAppService.DeleteAsync(new JobKeyInput { Name = input.Name, Group = input.Group });
+    [Authorize(AdminPermissions.SchedulerActions.Toggle)]
+    public Task<LayuiResult> BatchPause(string? ids) => SetEnabledAsync(ids, false);
 
-        return LayuiResult.Ok("任务已删除");
+    /// <summary>立即执行一次（不影响原有 Cron 计划，执行结果写入日志表）。</summary>
+    [HttpPost]
+    [IgnoreAntiforgeryToken]
+    [Authorize(AdminPermissions.SchedulerActions.RunOnce)]
+    public async Task<LayuiResult> RunOnce(Guid id)
+    {
+        if (id == Guid.Empty)
+        {
+            return LayuiResult.Error("请先选中要执行的任务");
+        }
+
+        await _jobAppService.RunOnceAsync(id);
+
+        return LayuiResult.Ok("已触发执行，稍后可查看执行日志");
     }
 
-    private static string ResolveGroup(string? group) =>
-        string.IsNullOrWhiteSpace(group) ? ScheduledJobSeeder.DefaultGroup : group.Trim();
-
-    private static JobTypeOptionDto ToOption(JobTypeDto dto) => new()
+    /// <summary>执行日志弹窗页（iframe 加载），固定展示当前任务的日志。</summary>
+    [HttpGet]
+    [Authorize(AdminPermissions.SchedulerActions.ViewLogs)]
+    public async Task<IActionResult> Logs(Guid id)
     {
-        TypeName = dto.TypeName,
-        DisplayName = dto.DisplayName,
-        Description = dto.Description,
-        DefaultCron = dto.DefaultCron
-    };
+        var form = await _jobAppService.GetEditFormAsync(id);
+
+        if (form is null)
+        {
+            return View("ErrorPage", "任务不存在，可能已被删除，请刷新列表");
+        }
+
+        return View(new JobLogsViewModel
+        {
+            Config = form,
+            CanClearLogs = await _permissionChecker.IsGrantedAsync(AdminPermissions.SchedulerActions.ClearLogs)
+        });
+    }
+
+    /// <summary>分页查询执行日志（layui table 数据源）。</summary>
+    [HttpGet]
+    [Authorize(AdminPermissions.SchedulerActions.ViewLogs)]
+    public async Task<LayuiResult> GetLogList(
+        [FromQuery] Guid? jobConfigId = null,
+        [FromQuery] string? status = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int limit = 10)
+    {
+        var result = await _jobAppService.GetLogListAsync(new GetJobLogsInput
+        {
+            JobConfigId = jobConfigId,
+            Status = ParseStatus(status),
+            SkipCount = (Math.Max(page, 1) - 1) * limit,
+            MaxResultCount = limit
+        });
+
+        return LayuiResult.OkTable(result.TotalCount, result.Items);
+    }
+
+    /// <summary>清空执行日志（jobConfigId 为空表示清空全部日志）。</summary>
+    [HttpPost]
+    [IgnoreAntiforgeryToken]
+    [Authorize(AdminPermissions.SchedulerActions.ClearLogs)]
+    public async Task<LayuiResult> ClearLogs(Guid? jobConfigId = null)
+    {
+        var count = await _jobAppService.ClearLogsAsync(jobConfigId);
+
+        return LayuiResult.Ok(count == 0 ? "没有可清空的日志" : $"已清空 {count} 条执行日志");
+    }
+
+    private async Task<LayuiResult> SetEnabledAsync(string? ids, bool isEnabled)
+    {
+        var idList = ParseIds(ids);
+
+        if (idList.Count == 0)
+        {
+            return LayuiResult.Error("请先勾选要操作的任务");
+        }
+
+        var count = await _jobAppService.SetEnabledAsync(new SetJobConfigEnabledInput
+        {
+            Ids = idList,
+            IsEnabled = isEnabled
+        });
+
+        if (count == 0)
+        {
+            return LayuiResult.Ok(isEnabled ? "所选任务均已处于启用状态" : "所选任务均已处于暂停状态");
+        }
+
+        return LayuiResult.Ok(isEnabled ? $"已启动 {count} 个任务" : $"已暂停 {count} 个任务");
+    }
+
+    private string FirstModelError()
+    {
+        var error = ModelState.Values
+            .SelectMany(x => x.Errors)
+            .Select(x => x.ErrorMessage)
+            .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
+
+        return string.IsNullOrWhiteSpace(error) ? "提交的数据不合法" : error;
+    }
+
+    private static List<Guid> ParseIds(string? ids)
+    {
+        return (ids ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(s => Guid.TryParse(s, out var g) ? g : (Guid?)null)
+            .Where(g => g.HasValue)
+            .Select(g => g!.Value)
+            .ToList();
+    }
+
+    /// <summary>状态以枚举名称传参（Running / Success / Failed / Cancelled），空串或无法识别的值当作「全部」。</summary>
+    private static JobLogStatus? ParseStatus(string? value) =>
+        Enum.TryParse<JobLogStatus>(value, ignoreCase: true, out var status) ? status : null;
 }

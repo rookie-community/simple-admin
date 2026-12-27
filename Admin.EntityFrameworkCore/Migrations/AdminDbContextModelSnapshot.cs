@@ -24,6 +24,170 @@ namespace Admin.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Admin.Jobs.JobConfig", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasComment("任务配置Id（主键）");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreationTime")
+                        .HasComment("创建时间（UTC）");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatorId")
+                        .HasComment("创建者Id");
+
+                    b.Property<string>("CronExpression")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasComment("Cron 表达式（Quartz 格式）");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .HasComment("任务描述");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasComment("任务显示名称");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("bit")
+                        .HasComment("是否启用（停用后从调度器移除，不再触发）");
+
+                    b.Property<string>("JobGroup")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasComment("任务分组（Quartz JobKey / TriggerKey 分组）");
+
+                    b.Property<string>("JobName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasComment("任务名称（Quartz JobKey 名称，全局唯一，创建后不可修改）");
+
+                    b.Property<string>("JobType")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .HasComment("任务实现类全名（Admin.Quartz 程序集内实现 IJob 的类）");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobName")
+                        .IsUnique();
+
+                    b.ToTable("AppJobConfigs", null, t =>
+                        {
+                            t.HasComment("定时任务配置表");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("b1f4c6a2-7d31-4c58-9e2a-6f0d81c3e001"),
+                            CreationTime = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            CronExpression = "0/30 * * * * ?",
+                            Description = "示例任务：每 30 秒执行一次，写入一条执行日志",
+                            DisplayName = "示例任务",
+                            IsEnabled = true,
+                            JobGroup = "Default",
+                            JobName = "sample-job",
+                            JobType = "Admin.Jobs.SampleJob"
+                        },
+                        new
+                        {
+                            Id = new Guid("b1f4c6a2-7d31-4c58-9e2a-6f0d81c3e002"),
+                            CreationTime = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            CronExpression = "0 0/5 * * * ?",
+                            Description = "心跳任务：每 5 分钟记录一次服务心跳日志",
+                            DisplayName = "心跳任务",
+                            IsEnabled = true,
+                            JobGroup = "Default",
+                            JobName = "heartbeat-job",
+                            JobType = "Admin.Jobs.HeartbeatJob"
+                        },
+                        new
+                        {
+                            Id = new Guid("b1f4c6a2-7d31-4c58-9e2a-6f0d81c3e003"),
+                            CreationTime = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            CronExpression = "0 0 3 * * ?",
+                            Description = "审计日志清理：每天凌晨 3 点按 AuditLog:RetentionDays 配置分批删除过期审计日志",
+                            DisplayName = "审计日志清理",
+                            IsEnabled = true,
+                            JobGroup = "Default",
+                            JobName = "audit-log-cleanup-job",
+                            JobType = "Admin.Jobs.AuditLogCleanupJob"
+                        });
+                });
+
+            modelBuilder.Entity("Admin.Jobs.JobLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasComment("日志Id（主键）");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreationTime")
+                        .HasComment("创建时间（UTC）");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatorId")
+                        .HasComment("创建者Id");
+
+                    b.Property<long>("DurationMs")
+                        .HasColumnType("bigint")
+                        .HasComment("执行耗时（毫秒）");
+
+                    b.Property<DateTime?>("EndTime")
+                        .HasColumnType("datetime2")
+                        .HasComment("结束执行时间（UTC）");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasComment("异常信息（成功时为空）");
+
+                    b.Property<string>("FireInstanceId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasComment("触发实例Id（Quartz 每次触发的唯一标识）");
+
+                    b.Property<Guid>("JobConfigId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasComment("任务配置Id（外键关联 JobConfig.Id，配置删除时日志级联删除）");
+
+                    b.Property<DateTime>("StartTime")
+                        .HasColumnType("datetime2")
+                        .HasComment("开始执行时间（UTC）");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int")
+                        .HasComment("执行状态（0=运行中，1=成功，2=失败，3=已取消）");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FireInstanceId")
+                        .IsUnique();
+
+                    b.HasIndex("JobConfigId", "StartTime");
+
+                    b.ToTable("AppJobLogs", null, t =>
+                        {
+                            t.HasComment("定时任务执行日志表");
+                        });
+                });
+
             modelBuilder.Entity("Volo.Abp.AuditLogging.AuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1987,6 +2151,15 @@ namespace Admin.Migrations
                     b.HasKey("TenantId", "Name");
 
                     b.ToTable("AbpTenantConnectionStrings", (string)null);
+                });
+
+            modelBuilder.Entity("Admin.Jobs.JobLog", b =>
+                {
+                    b.HasOne("Admin.Jobs.JobConfig", null)
+                        .WithMany()
+                        .HasForeignKey("JobConfigId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Volo.Abp.AuditLogging.AuditLogAction", b =>

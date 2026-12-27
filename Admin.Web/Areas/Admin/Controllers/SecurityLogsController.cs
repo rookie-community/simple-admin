@@ -1,3 +1,4 @@
+using Admin.Permissions;
 using Admin.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,10 +11,10 @@ namespace Admin.Web.Areas.Admin.Controllers;
 /// 安全日志管理（管理线）。
 /// 社区版不含 IIdentitySecurityLogAppService（Pro 能力），按架构裁决走「自研薄层 + 仓储直调」：
 /// 直调 IIdentitySecurityLogRepository 做分页筛选与详情读取。
-/// 鉴权：复用 IdentityPermissions.Users.Default（零新增权限定义）。
+/// 鉴权：使用平台自定义的 Admin.SecurityLogs 权限。
 /// </summary>
 [Area("Admin")]
-[Authorize(IdentityPermissions.Users.Default)]
+[Authorize(AdminPermissions.SecurityLogs)]
 public class SecurityLogsController : AbpController
 {
     private readonly IIdentitySecurityLogRepository _securityLogRepository;

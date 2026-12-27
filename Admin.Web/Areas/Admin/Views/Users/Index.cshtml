@@ -153,7 +153,8 @@
                 url: urls.list,
                 method: 'get',
                 toolbar: '#userTableToolbar',
-                defaultToolbar: ['filter', 'print'],
+                // 右侧工具栏：筛选列 / 导出 / 打印 三个默认图标
+                defaultToolbar: ['filter', 'exports', 'print'],
                 // layui 的 'full-N' 表示「视口高度 - N」，N 取表格顶部到视口顶部的距离加底部留白 45
                 height: 'full-' + (Math.ceil($('#userTable').offset().top) + 45),
                 page: true,
@@ -195,6 +196,7 @@
             var active = {
                 add: function () {
                     layer.open({
+                        id: 'usersCreateLayer',
                         type: 2,
                         title: '新增用户',
                         content: urls.create,
@@ -205,9 +207,9 @@
                             window.dialogResult = false;
 
                             // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframe = layero.find('iframe')[0];
-                            var submitBtn = iframe && iframe.contentWindow
-                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                            var iframeWin = window[layero.find('iframe')[0]['name']];
+                            var submitBtn = iframeWin && iframeWin.document
+                                ? iframeWin.document.getElementById('userFormSubmit')
                                 : null;
 
                             if (submitBtn) {
@@ -228,6 +230,7 @@
 
                 edit: function (row) {
                     layer.open({
+                        id: 'usersEditLayer',
                         type: 2,
                         title: '编辑用户 - ' + escapeHtml(row.userName),
                         content: urls.edit + '?id=' + encodeURIComponent(row.id),
@@ -238,9 +241,9 @@
                             window.dialogResult = false;
 
                             // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframe = layero.find('iframe')[0];
-                            var submitBtn = iframe && iframe.contentWindow
-                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                            var iframeWin = window[layero.find('iframe')[0]['name']];
+                            var submitBtn = iframeWin && iframeWin.document
+                                ? iframeWin.document.getElementById('userFormSubmit')
                                 : null;
 
                             if (submitBtn) {
@@ -275,6 +278,7 @@
 
                 password: function (row) {
                     layer.open({
+                        id: 'usersResetPasswordLayer',
                         type: 2,
                         title: '重置密码 - ' + escapeHtml(row.userName),
                         content: urls.resetPassword + '?id=' + encodeURIComponent(row.id),
@@ -285,9 +289,9 @@
                             window.dialogResult = false;
 
                             // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframe = layero.find('iframe')[0];
-                            var submitBtn = iframe && iframe.contentWindow
-                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                            var iframeWin = window[layero.find('iframe')[0]['name']];
+                            var submitBtn = iframeWin && iframeWin.document
+                                ? iframeWin.document.getElementById('resetPasswordFormSubmit')
                                 : null;
 
                             if (submitBtn) {
@@ -307,9 +311,10 @@
                 },
 
                 permission: function (row) {
-                                        // ABP 的用户权限提供程序（UserPermissionValueProvider）以「用户 Id」为 providerKey，
+                    // ABP 的用户权限提供程序（UserPermissionValueProvider）以「用户 Id」为 providerKey，
                     // 用用户名会写到一条运行期永远匹配不到的授权上
                     layer.open({
+                        id: 'usersPermissionLayer',
                         type: 2,
                         title: '用户权限 - ' + escapeHtml(row.userName),
                         content: urls.permission + '?providerName=U&providerKey=' + encodeURIComponent(row.id)
@@ -321,9 +326,9 @@
                             window.dialogResult = false;
 
                             // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframe = layero.find('iframe')[0];
-                            var submitBtn = iframe && iframe.contentWindow
-                                ? iframe.contentWindow.document.querySelector('[lay-submit]')
+                            var iframeWin = window[layero.find('iframe')[0]['name']];
+                            var submitBtn = iframeWin && iframeWin.document
+                                ? iframeWin.document.getElementById('permissionFormSubmit')
                                 : null;
 
                             if (submitBtn) {
