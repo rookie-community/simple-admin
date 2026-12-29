@@ -1,64 +1,50 @@
-@model Admin.Web.Models.FeatureIndexViewModel
 @inject Microsoft.Extensions.Localization.IStringLocalizer<Admin.Localization.AdminResource> L
 @{
-    // 功能管理页：租户列表 + 「功能授权」iframe 弹层（C-2 标准范式，子页无保存按钮）。
-    // "已开通功能数"列按 U4 降级显示"—"（避免逐租户查询的 N+1）。
-    // 本页自带完整 HTML 文档与 layui 资源，必须置空布局：Areas/Admin/Views/_ViewStart.cshtml
-    // 默认套 Views/Shared/_Layout.cshtml（Bootstrap 模板布局），否则会出现 <html>/<body> 嵌套、
-    // 顶部多出 Bootstrap 导航栏、layui 被塞进 div.container 导致宽度与高度计算失准。
+    // 功能管理页：租户列表 + 功能授权弹层
+    // 已开通功能数降级显示占位符，避免 N+1
     ViewData["Title"] = L["Menu:Features"].Value;
-    Layout = null;
-
-    var area = new { area = "Admin" };
 }
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="utf-8" />
-    <meta name="renderer" content="webkit" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>@ViewData["Title"] - ADMIN-UI-PRO</title>
-    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/layui-logo.jpg" />
-    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
-    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
-    <link rel="stylesheet" href="~/css/site.css" />
-</head>
-<body class="layui-fluid">
 
-    <div class="layui-card">
-        <div class="layui-form layui-card-header layuiadmin-card-header-auto">
-            <div class="layui-form-item">
-                <div class="layui-inline">
-                    <label class="layui-form-label">@L["Features:Keyword"].Value</label>
-                    <div class="layui-input-inline">
-                        <input type="text" name="filter" class="layui-input" autocomplete="off"
-                               lay-affix="clear" placeholder="@L["Features:TenantName"].Value" />
-                    </div>
-                </div>
-                <div class="layui-inline">
-                    <button class="layui-btn" lay-submit lay-filter="featureSearch">
-                        <i class="layui-icon layui-icon-search"></i> @L["Features:Search"].Value
-                    </button>
-                    <button type="button" class="layui-btn layui-btn-primary" data-type="reset">
-                        <i class="layui-icon layui-icon-refresh"></i> @L["Features:Reset"].Value
-                    </button>
+@* 检索条 *@
+<div class="layui-card">
+    <div class="layui-form layui-card-header layuiadmin-card-header-auto">
+        <div class="layui-form-item">
+            <div class="layui-inline">
+                <label class="layui-form-label">@L["Features:Keyword"].Value</label>
+                <div class="layui-input-inline">
+                    <input type="text" name="filter" class="layui-input" autocomplete="off"
+                           lay-affix="clear" placeholder="@L["Features:TenantName"].Value" />
                 </div>
             </div>
-        </div>
-
-        <div class="layui-card-body">
-            <table id="featureTable" lay-filter="featureTable"></table>
+            <div class="layui-inline">
+                <button class="layui-btn" lay-submit lay-filter="featureSearch">
+                    <i class="layui-icon layui-icon-search"></i> @L["Features:Search"].Value
+                </button>
+                <button type="button" class="layui-btn layui-btn-primary" data-type="reset">
+                    <i class="layui-icon layui-icon-refresh"></i> @L["Features:Reset"].Value
+                </button>
+            </div>
         </div>
     </div>
 
-    <script type="text/html" id="featureRowToolbar">
-        <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="grant">
-            <i class="layui-icon layui-icon-auz"></i> @L["Features:Grant"].Value
-        </a>
-    </script>
+    <div class="layui-card-body">
+        <table id="featureTable" lay-filter="featureTable"></table>
+    </div>
+</div>
 
-    <script src="~/lib/layui-admin/layui/layui.js"></script>
+@* 行内操作按钮 *@
+<script type="text/html" id="featureRowToolbar">
+    <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="grant">
+        <i class="layui-icon layui-icon-auz"></i> @L["Features:Grant"].Value
+    </a>
+</script>
+
+@* 单元格模板（laytpl） *@
+<script type="text/html" id="featureCountTpl">
+    <span class="layui-word-aux">@L["Features:FeatureCountPlaceholder"].Value</span>
+</script>
+
+@section Scripts {
     <script>
         layui.config({
             base: '/lib/layui-admin/'
@@ -68,18 +54,11 @@
             var form = layui.form;
             var layer = layui.layer;
 
-            function escapeHtml(value) {
-                return String(value === null || value === undefined ? '' : value)
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/'/g, '&#39;');
-            }
+            var area = 'Admin';
 
             var urls = {
-                list: '@Url.Action("GetList", "Features", area)',
-                grant: '@Url.Action("Grant", "Features", area)'
+                list: '/' + area + '/Features/GetList',
+                grant: '/' + area + '/Features/Grant'
             };
 
             var tableIns = table.render({
@@ -87,11 +66,11 @@
                 id: 'featureTable',
                 url: urls.list,
                 method: 'get',
-                // layui 只在配置了 toolbar 时渲染头部工具栏容器；true 表示左侧不放按钮，右侧显示默认图标
+                // 头部工具栏：右侧默认图标
                 toolbar: true,
-                // 右侧工具栏：筛选列 / 导出 / 打印 三个默认图标
+                // 工具栏：默认图标
                 defaultToolbar: ['filter', 'exports', 'print'],
-                // layui 的 'full-N' 表示「视口高度 - N」，N 取表格顶部到视口顶部的距离加底部留白 45
+                // 表格高度自适应视口
                 height: 'full-' + (Math.ceil($('#featureTable').offset().top) + 45),
                 page: true,
                 limit: 10,
@@ -99,12 +78,10 @@
                 cellMinWidth: 90,
                 text: { none: '暂无数据' },
                 cols: [[
-                    { field: 'name', title: '@L["Features:TenantName"].Value', minWidth: 220, sort: true, templet: function (d) { return escapeHtml(d.name); } },
-                    {
-                        // U4：无批量统计接口，降级显示占位符，避免 N+1
-                        field: 'featureCount', title: '@L["Features:FeatureCount"].Value', width: 150, align: 'center',
-                        templet: function () { return '<span class="layui-word-aux">@L["Features:FeatureCountPlaceholder"].Value</span>'; }
-                    },
+                    { field: 'id', title: 'ID', minWidth: 300, hide: true },
+                    { field: 'name', title: '@L["Features:TenantName"].Value', minWidth: 220, sort: true },
+                    // 降级显示占位符，避免 N+1
+                    { field: 'featureCount', title: '@L["Features:FeatureCount"].Value', width: 150, align: 'center', templet: '#featureCountTpl' },
                     { title: '@L["Features:Action"].Value', width: 140, align: 'center', fixed: 'right', toolbar: '#featureRowToolbar' }
                 ]]
             });
@@ -114,36 +91,31 @@
                 return false;
             });
 
+            // 子页面保存成功回调
+            window.dialogEvents = {
+                onFeatureSaved: function () {
+                    tableIns.reload();
+                }
+            };
+
+            // 点击保存触发子页面提交
             var active = {
                 grant: function (row) {
                     layer.open({
                         id: 'featuresGrantLayer',
                         type: 2,
-                        title: '@L["Features:GrantTitle"].Value - ' + escapeHtml(row.name),
+                        title: '@L["Features:GrantTitle"].Value - ' + row.name,
                         content: urls.grant + '?id=' + encodeURIComponent(row.id),
                         area: ['560px', '460px'],
                         shadeClose: false,
                         btn: ['保存', '取消'],
                         yes: function (index, layero) {
-                            window.dialogResult = false;
-
-                            // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframeWin = window[layero.find('iframe')[0]['name']];
-                            var submitBtn = iframeWin && iframeWin.document
-                                ? iframeWin.document.getElementById('featureGrantFormSubmit')
-                                : null;
-
-                            if (submitBtn) {
-                                submitBtn.click();
-                            } else {
-                                layer.msg('表单尚未加载完成，请稍后重试', { offset: '15px', icon: 2 });
-                            }
-                        },
-                        end: function () {
-                            if (window.dialogResult === true) {
-                                window.dialogResult = false;
-
-                                tableIns.reload();
+                            var iframeWin = layero.find('iframe')[0].contentWindow;
+                            if (iframeWin && iframeWin.document) {
+                                var submitBtn = iframeWin.document.getElementById('featureGrantFormSubmit');
+                                if (submitBtn) {
+                                    submitBtn.click();
+                                }
                             }
                         }
                     });
@@ -166,5 +138,4 @@
             });
         });
     </script>
-</body>
-</html>
+}

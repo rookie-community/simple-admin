@@ -43,17 +43,9 @@ public class TenantsController : AbpController
     }
 
     /// <summary>租户管理列表页。</summary>
-    public async Task<IActionResult> Index()
+    public IActionResult Index()
     {
-        var model = new TenantIndexViewModel
-        {
-            CanCreate = await _permissionChecker.IsGrantedAsync(TenantManagementPermissions.Tenants.Create),
-            CanUpdate = await _permissionChecker.IsGrantedAsync(TenantManagementPermissions.Tenants.Update),
-            CanDelete = await _permissionChecker.IsGrantedAsync(TenantManagementPermissions.Tenants.Delete),
-            CanManageConnectionString = await _permissionChecker.IsGrantedAsync(TenantManagementPermissions.Tenants.ManageConnectionStrings),
-        };
-
-        return View(model);
+        return View();
     }
 
     /// <summary>分页查询租户列表（layui table 数据源）。</summary>

@@ -3,7 +3,6 @@ using Admin.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Volo.Abp.AspNetCore.Mvc;
-using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.Identity;
 using Volo.Abp.Uow;
 
@@ -22,27 +21,19 @@ public class ClaimTypesController : AbpController
 {
     private readonly IIdentityClaimTypeRepository _claimTypeRepository;
     private readonly IdentityClaimTypeManager _claimTypeManager;
-    private readonly IPermissionChecker _permissionChecker;
 
     public ClaimTypesController(
         IIdentityClaimTypeRepository claimTypeRepository,
-        IdentityClaimTypeManager claimTypeManager,
-        IPermissionChecker permissionChecker)
+        IdentityClaimTypeManager claimTypeManager)
     {
         _claimTypeRepository = claimTypeRepository;
         _claimTypeManager = claimTypeManager;
-        _permissionChecker = permissionChecker;
     }
 
     /// <summary>声明类型列表页。</summary>
-    public async Task<IActionResult> Index()
+    public IActionResult Index()
     {
-        return View(new ClaimTypeIndexViewModel
-        {
-            CanCreate = await _permissionChecker.IsGrantedAsync(AdminPermissions.ClaimTypeActions.Create),
-            CanUpdate = await _permissionChecker.IsGrantedAsync(AdminPermissions.ClaimTypeActions.Update),
-            CanDelete = await _permissionChecker.IsGrantedAsync(AdminPermissions.ClaimTypeActions.Delete)
-        });
+        return View();
     }
 
     /// <summary>分页查询（layui table 数据源）。</summary>

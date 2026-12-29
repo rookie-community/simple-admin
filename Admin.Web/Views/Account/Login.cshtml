@@ -1,136 +1,173 @@
 @model LoginViewModel
 @{
+    // 独立页面，不使用布局
     ViewData["Title"] = "登录";
     Layout = null;
 }
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="utf-8">
-    <meta name="renderer" content="webkit">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>登录 - ADMIN-UI-PRO</title>
-    <link href="/lib/layui-admin/layui/css/layui.css" rel="stylesheet">
-    <link href="/lib/layui-admin/admin-ui/css/login.css" rel="stylesheet">
+    <meta charset="utf-8" />
+    <title>@ViewData["Title"] - ADMIN-UI-PRO</title>
+    <meta name="renderer" content="webkit" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/logo.png" />
+    @* 登录页样式 *@
+    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
+    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
+    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/login.css" />
 </head>
 <body class="layui-layout-body">
-    <div class="layadmin-user-login layadmin-user-display-show" id="LAY-user-login">
-        <div class="layadmin-user-login-main">
-            <div class="layadmin-user-login-box layadmin-user-login-header">
-                <h2>ADMIN-UI-PRO</h2>
-                <p>后台管理系统</p>
-            </div>
-            <div class="layadmin-user-login-box layadmin-user-login-body layui-form">
-                @if (!string.IsNullOrWhiteSpace(Model.ExternalError))
-                {
-                    <div class="layui-form-item">
-                        <div style="padding:9px 12px;border:1px solid #ffb800;background:#fffbe6;color:#8a6d3b;border-radius:4px;font-size:13px;">
-                            @Model.ExternalError
-                        </div>
+
+<div id="LAY-user-login" class="layadmin-user-login layadmin-user-display-show">
+    <div class="layadmin-user-login-main">
+        <div class="layadmin-user-login-box layadmin-user-login-header">
+            <h2>ADMIN-UI-PRO</h2>
+            <p>后台管理系统</p>
+        </div>
+        <div class="layadmin-user-login-box layadmin-user-login-body layui-form">
+            @if (!string.IsNullOrWhiteSpace(Model.ExternalError))
+            {
+                <div class="layui-form-item">
+                    <div style="padding: 9px 12px; border: 1px solid #ffb800; background: #fffbe6; color: #8a6d3b; border-radius: 4px; font-size: 13px;">
+                        @Model.ExternalError
                     </div>
-                }
-                <!-- 租户：回显当前上下文的租户名（__tenant cookie / 查询串解析），宿主侧留空 -->
-                <div class="layui-form-item">
-                    <label class="layadmin-user-login-icon layui-icon layui-icon-group" for="LAY-user-login-tenant"></label>
-                    <input type="text" name="Tenant" id="LAY-user-login-tenant" placeholder="租户名称（留空登录宿主）" autocomplete="organization" class="layui-input" value="@Model.Tenant">
                 </div>
-                <div class="layui-form-item">
-                    <label class="layadmin-user-login-icon layui-icon layui-icon-username" for="LAY-user-login-username"></label>
-                    <input type="text" name="UserNameOrEmailAddress" id="LAY-user-login-username" lay-verify="required" placeholder="用户名 / 邮箱" class="layui-input" value="@Model.UserNameOrEmailAddress">
+            }
+
+            @* 租户，留空为宿主 *@
+            <div class="layui-form-item">
+                @* 输入框图标 *@
+                <div class="layui-input-wrap">
+                    <div class="layui-input-prefix"><i class="layui-icon layui-icon-group"></i></div>
+                    <input type="text" name="Tenant" id="LAY-user-login-tenant" placeholder="租户名称（留空登录宿主）"
+                           autocomplete="organization" class="layui-input" value="@Model.Tenant" />
                 </div>
-                <div class="layui-form-item">
-                    <label class="layadmin-user-login-icon layui-icon layui-icon-password" for="LAY-user-login-password"></label>
-                    <input type="password" name="Password" id="LAY-user-login-password" lay-verify="required" placeholder="密码" class="layui-input">
+            </div>
+
+            <div class="layui-form-item">
+                <div class="layui-input-wrap">
+                    <div class="layui-input-prefix"><i class="layui-icon layui-icon-username"></i></div>
+                    <input type="text" name="UserNameOrEmailAddress" id="LAY-user-login-username" class="layui-input"
+                           placeholder="用户名 / 邮箱" autocomplete="off" value="@Model.UserNameOrEmailAddress"
+                           lay-verify="required" lay-reqtext="请填写用户名或邮箱" lay-affix="clear" />
                 </div>
-                <!-- 语言（预留控件：简体中文 / 繁體中文 / English，功能暂未启用） -->
-                <div class="layui-form-item" style="margin-bottom:20px;">
-                    <select name="Language" id="LAY-user-login-language" lay-filter="LAY-user-login-language">
-                        <option value="zh-Hans" selected>简体中文</option>
-                        <option value="zh-Hant">繁體中文</option>
-                        <option value="en">English</option>
-                    </select>
+            </div>
+
+            <div class="layui-form-item">
+                <div class="layui-input-wrap">
+                    <div class="layui-input-prefix"><i class="layui-icon layui-icon-password"></i></div>
+                    <input type="password" name="Password" id="LAY-user-login-password" class="layui-input"
+                           placeholder="密码" autocomplete="off"
+                           lay-verify="required" lay-reqtext="请填写密码" lay-affix="eye" />
                 </div>
-                <div class="layui-form-item" style="margin-bottom:20px;">
-                    <input type="checkbox" name="RememberMe" value="true" lay-skin="primary" title="记住我">
-                    <div class="layui-input-inline layadmin-user-jump-change">
-                        <a href="@Url.Action("ForgotPassword", "Account")">忘记密码？</a>
-                        @if (Model.SelfRegistrationEnabled)
+            </div>
+
+            @* 语言（预留控件，功能未启用） *@
+            <div class="layui-form-item" style="margin-bottom: 20px;">
+                <select name="Language" id="LAY-user-login-language" lay-filter="LAY-user-login-language">
+                    <option value="zh-Hans" selected>简体中文</option>
+                    <option value="zh-Hant">繁體中文</option>
+                    <option value="en">English</option>
+                </select>
+            </div>
+
+            <div class="layui-form-item" style="margin-bottom: 20px;">
+                @* 勾选后签发持久化 Cookie *@
+                <input type="checkbox" name="RememberMe" value="true" lay-skin="primary" title="记住我" />
+                <div class="layui-input-inline layadmin-user-jump-change">
+                    <a href="@Url.Action("ForgotPassword", "Account")">忘记密码？</a>
+                    @if (Model.SelfRegistrationEnabled)
+                    {
+                        <a href="@Url.Action("Register", "Account")">注册账号</a>
+                    }
+                </div>
+            </div>
+
+            <div class="layui-form-item">
+                <button type="submit" id="LAY-user-login-submit" class="layui-btn layui-btn-fluid"
+                        lay-submit lay-filter="LAY-user-login-submit">登 录</button>
+            </div>
+
+            @if (Model.ExternalProviders.Count > 0)
+            {
+                <div class="layui-form-item" style="margin-bottom: 10px;">
+                    <div style="text-align: center; color: #999; font-size: 12px; margin-bottom: 10px;">— 或使用第三方帐号登录 —</div>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;">
+                        @foreach (var provider in Model.ExternalProviders)
                         {
-                            <a href="@Url.Action("Register", "Account")">注册账号</a>
+                            var returnUrl = Context.Request.Query["ReturnUrl"].ToString();
+                            <a class="layui-btn layui-btn-primary" style="flex: 1 1 40%;"
+                               href="@Url.Action("ExternalLogin", "Account", new { provider = provider.Name, returnUrl })">
+                                @provider.DisplayName
+                            </a>
                         }
                     </div>
                 </div>
-                <div class="layui-form-item">
-                    <button id="LAY-user-login-submit" class="layui-btn layui-btn-fluid" lay-submit lay-filter="LAY-user-login-submit">登 录</button>
-                </div>
-                @if (Model.ExternalProviders.Count > 0)
-                {
-                    <div class="layui-form-item" style="margin-bottom:10px;">
-                        <div style="text-align:center;color:#999;font-size:12px;margin-bottom:10px;">— 或使用第三方帐号登录 —</div>
-                        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
-                            @foreach (var provider in Model.ExternalProviders)
-                            {
-                                var returnUrl = Context.Request.Query["ReturnUrl"].ToString();
-                                <a class="layui-btn layui-btn-primary" style="flex:1 1 40%;"
-                                   href="@Url.Action("ExternalLogin", "Account", new { provider = provider.Name, returnUrl })">
-                                    @provider.DisplayName
-                                </a>
-                            }
-                        </div>
-                    </div>
-                }
-            </div>
-        </div>
-        <div class="layadmin-user-login-footer">
-            <p>© 2026 ADMIN-UI-PRO</p>
+            }
         </div>
     </div>
+    <div class="layadmin-user-login-footer">
+        <p>© 2026 ADMIN-UI-PRO</p>
+    </div>
+</div>
 
-    <script src="/lib/layui-admin/layui/layui.js"></script>
-    <script>
-        layui.use(['form', 'layer'], function () {
-            var form = layui.form;
-            var layer = layui.layer;
-            var $ = layui.jquery;
+<script src="~/lib/layui-admin/layui/layui.js"></script>
+<script>
+    layui.config({
+        base: '/lib/layui-admin/'
+    }).use(['index', 'form', 'layer'], function () {
+        var $ = layui.$;
+        var form = layui.form;
+        var layer = layui.layer;
 
-            form.on('submit(LAY-user-login-submit)', function (obj) {
-                var loading = layer.load(1);
-                $.ajax({
-                    url: '@Url.Action("Login", "Account")',
-                    type: 'POST',
-                    data: obj.field,
-                    dataType: 'json',
-                    success: function (res) {
-                        layer.close(loading);
-                        if (res && res.success) {
+        function tip(message, icon) {
+            layer.msg(message, { offset: '15px', icon: icon, time: icon === 1 ? 800 : 2000 });
+        }
+
+        form.on('submit(LAY-user-login-submit)', function (data) {
+            var loading = layer.load(2, { shade: 0.1 });
+            $.ajax({
+                url: '/Account/Login',
+                type: 'POST',
+                data: data.field,
+                dataType: 'json',
+                success: function (res) {
+                    layer.close(loading);
+                    if (res && res.success) {
+                        tip(res.message || '登录成功', 1);
+                        setTimeout(function () {
                             location.href = '/';
-                        } else if (res && res.needVerify) {
-                            layer.msg(res.message || '帐号尚未完成验证', { icon: 2, time: 1500 }, function () {
-                                location.href = '@Url.Action("VerifyEmail", "Account")?email=' + encodeURIComponent(res.email || '');
-                            });
-                        } else if (res && res.twoFactor) {
-                            location.href = '/Account/TwoFactor';
-                        } else {
-                            layer.msg(res && res.message ? res.message : '登录失败', { icon: 2 });
-                        }
-                    },
-                    error: function () {
-                        layer.close(loading);
-                        layer.msg('网络异常，请稍后重试', { icon: 2 });
+                        }, 800);
+                    } else if (res && res.needVerify) {
+                        layer.msg(res.message || '帐号尚未完成验证', { offset: '15px', icon: 2, time: 1500 }, function () {
+                            location.href = '/Account/VerifyEmail?email=' + encodeURIComponent(res.email || '');
+                        });
+                    } else if (res && res.twoFactor) {
+                        location.href = '/Account/TwoFactor';
+                    } else {
+                        tip(res && res.message ? res.message : '登录失败', 2);
                     }
-                });
-                return false;
-            });
-
-            // 密码框回车触发登录（参考 layuiadmin）
-            $('#LAY-user-login-password').on('keydown', function (e) {
-                if (e.keyCode === 13) {
-                    e.preventDefault();
-                    $('#LAY-user-login-submit').click();
+                },
+                error: function () {
+                    layer.close(loading);
+                    tip('网络异常，请稍后重试', 2);
                 }
             });
+            return false;
         });
-    </script>
+
+        // 密码框回车登录
+        $('#LAY-user-login-password').on('keydown', function (e) {
+            if (e.keyCode === 13) {
+                e.preventDefault();
+                $('#LAY-user-login-submit').click();
+            }
+        });
+
+        $('#LAY-user-login-username').focus();
+    });
+</script>
 </body>
 </html>

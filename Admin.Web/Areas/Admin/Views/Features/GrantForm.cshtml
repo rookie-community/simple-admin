@@ -3,8 +3,7 @@
 @using Volo.Abp.FeatureManagement
 @using Volo.Abp.Validation.StringValues
 @{
-    // 功能授权弹层（iframe 子页）：C-2 范式——本页【无可见保存按钮】，
-    // 「保存 / 取消」按钮条由列表页的 layer.open 配置，仅保留隐藏提交按钮。
+    // 功能授权弹层：保存按钮由父页面配置
     ViewData["Title"] = L["Features:GrantTitle"].Value;
     Layout = "_AdminFormLayout";
 
@@ -51,7 +50,7 @@
                     }
                     else
                     {
-                        // 非布尔型功能本期不在 Web 端开放开关（避免误写值），只展示当前值
+                        // 非布尔型功能只展示当前值
                         <span class="layui-word-aux">
                             @feature.DisplayName：
                             @string.Format(L["Features:GrantNotSupported"].Value, feature.Value ?? "—")
@@ -69,7 +68,7 @@
         }
     }
 
-    @* 隐藏提交按钮：父页面点「保存」时触发，先跑本页校验再抛出 submit 事件 *@
+    @* 隐藏提交按钮：父页面触发 *@
     <div class="layui-form-item layui-hide">
         <button type="button" class="layui-btn" lay-submit lay-filter="featureGrantFormSubmit" id="featureGrantFormSubmit">提交</button>
     </div>
@@ -77,7 +76,7 @@
 
 @section Scripts {
     <script>
-        // 校验与 AJAX 提交都在本页完成，弹层的「保存 / 取消」按钮由父页面（列表页）配置
+        // 校验与提交都在本页完成
         layui.config({
             base: '/lib/layui-admin/'
         }).use(['index', 'form', 'layer'], function () {
@@ -86,7 +85,7 @@
             var layer = layui.layer;
             var admin = layui.admin;
 
-            // 父页面点「保存」时触发表单内隐藏的提交按钮，校验与 AJAX 提交都在本页完成
+            // 父页面触发隐藏提交按钮
             form.on('submit(featureGrantFormSubmit)', function () {
                 var loading = layer.load(2, { shade: 0.1 });
 
@@ -96,8 +95,10 @@
                     data: $('#featureGrantForm').serialize(),
                     done: function (res) {
                         layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
-                            // 标记操作成功，由父页面在弹层关闭时刷新表格
-                            parent.dialogResult = true;
+                            // 通知父页面保存成功
+                            if (parent.dialogEvents && parent.dialogEvents.onFeatureSaved) {
+                                parent.dialogEvents.onFeatureSaved();
+                            }
 
                             var parentLayer = parent.layer;
                             var index = parentLayer.getFrameIndex(window.name);

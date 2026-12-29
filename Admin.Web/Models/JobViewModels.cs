@@ -1,23 +1,5 @@
 namespace Admin.Web.Models;
 
-/// <summary>
-/// 定时任务列表页视图模型：携带当前登录用户的按钮级权限，用于控制工具栏与行操作按钮显隐。
-/// </summary>
-public class JobIndexViewModel
-{
-    public bool CanCreate { get; set; }
-
-    public bool CanUpdate { get; set; }
-
-    public bool CanDelete { get; set; }
-
-    public bool CanToggle { get; set; }
-
-    public bool CanRunOnce { get; set; }
-
-    public bool CanViewLogs { get; set; }
-}
-
 /// <summary>执行日志弹窗（iframe 页）视图模型。</summary>
 public class JobLogsViewModel
 {

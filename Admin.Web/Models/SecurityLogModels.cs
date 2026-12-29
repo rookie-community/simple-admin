@@ -1,16 +1,5 @@
 namespace Admin.Web.Models;
 
-/// <summary>
-/// 安全日志管理（管理线）视图模型。
-/// 数据来源：直调 IIdentitySecurityLogRepository（社区版 Volo.Abp.Identity.Domain 内建仓储，
-/// 社区版不含 IIdentitySecurityLogAppService —— Pro 能力，架构裁决走「自研薄层 + 仓储直调」）。
-/// 鉴权：使用平台自定义的 Admin.SecurityLogs 权限。
-/// </summary>
-public class SecurityLogIndexViewModel
-{
-    public string? FilterUserName { get; set; }
-}
-
 /// <summary>安全日志列表行。</summary>
 public class SecurityLogListDto
 {

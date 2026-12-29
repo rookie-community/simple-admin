@@ -1,12 +1,12 @@
 @model Volo.Abp.UI.Navigation.ApplicationMenu
 @{
-    // 含子项渲染为分组(dl)，无子项渲染为叶子；图标已含 layui-icon- 前缀。
+    // 有子项渲染为分组，图标已含 layui-icon- 前缀
     string CleanUrl(string? url) =>
         string.IsNullOrWhiteSpace(url) ? string.Empty : url.Replace("~", string.Empty).TrimEnd('/');
 
     var currentPath = CleanUrl(Context.Request.Path.Value);
 
-    // 选中规则：优先按当前请求地址精确匹配；无匹配时默认选中第一个叶子菜单
+    // 优先按当前地址匹配，否则选第一个菜单
     string? selectedUrl = null;
 
     foreach (var item in Model.Items.OrderBy(i => i.Order))

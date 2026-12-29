@@ -7,7 +7,7 @@
     var hasException = !string.IsNullOrWhiteSpace(Model.Exceptions);
     var statusClass = Model.HttpStatusCode >= 400 ? "layui-bg-red" : "layui-bg-green";
 
-    // 长文本截断展示（完整值放 title 悬浮提示），Razor 输出自动做 HTML 转义
+    // 长文本截断展示，完整值放 title
     static string Clip(string? value, int maxLength = 64)
     {
         if (string.IsNullOrEmpty(value))
@@ -18,7 +18,7 @@
         return value.Length <= maxLength ? value : value.Substring(0, maxLength) + "…";
     }
 
-    // 变更类型 → 徽标颜色：Created=绿 / Updated=橙黄 / Deleted=红，其余灰
+    // 变更类型对应徽标颜色
     static string ChangeTypeBadgeClass(EntityChangeType changeType)
     {
         return changeType switch
@@ -41,7 +41,7 @@
         };
     }
 }
-@* 只读弹层：由列表页以 layer.open({ type: 2 }) 打开，按钮条只有一个「关闭」 *@
+@* 只读弹层，由列表页打开 *@
 <ul class="admin-detail-list">
     <li>
         <label>执行时间</label>

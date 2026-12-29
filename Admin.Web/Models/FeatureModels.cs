@@ -1,12 +1,5 @@
 namespace Admin.Web.Models;
 
-/// <summary>功能管理列表页视图模型（租户列表为数据源，授权走 iframe 弹层）。</summary>
-public class FeatureIndexViewModel
-{
-    /// <summary>当前会话是否可管理功能授权（控制器已按 ManageHostFeatures 整页把关，页面保持 true）。</summary>
-    public bool CanManage { get; set; } = true;
-}
-
 /// <summary>功能授权弹层（GrantForm）视图模型：分组树 + 各 Feature 当前值。</summary>
 public class FeatureGrantViewModel
 {

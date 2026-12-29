@@ -1,19 +1,5 @@
 namespace Admin.Web.Models;
 
-/// <summary>
-/// 后台作业队列页视图模型（管理线）。
-/// 数据来源：社区版 BackgroundJobs 模块的 AbpBackgroundJobs 表（BackgroundJobRecord 实体）。
-/// 社区版没有任何队列管理界面（Pro 能力），按架构裁决走「自研薄层 + 仓储直调」。
-/// </summary>
-public class BackgroundJobIndexViewModel
-{
-    /// <summary>是否可重试（对应 Admin.BackgroundJobs.Retry）。</summary>
-    public bool CanRetry { get; set; }
-
-    /// <summary>是否可删除（对应 Admin.BackgroundJobs.Delete）。</summary>
-    public bool CanDelete { get; set; }
-}
-
 /// <summary>作业队列查询输入（layui table 数据源）。</summary>
 public class BackgroundJobQueryInput
 {

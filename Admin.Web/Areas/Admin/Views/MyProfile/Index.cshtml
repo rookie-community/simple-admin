@@ -1,155 +1,140 @@
 @model Admin.Web.Models.MyProfileViewModel
 @{
     ViewData["Title"] = "个人中心";
-    Layout = null;
 
     var canChangePassword = Model.HasPassword && !Model.IsExternal;
 }
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="utf-8" />
-    <meta name="renderer" content="webkit" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>个人中心 - ADMIN-UI-PRO</title>
-    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/layui-logo.jpg" />
-    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
-    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
-    <link rel="stylesheet" href="~/css/site.css" />
-</head>
-<body class="layui-fluid">
 
-    <div class="layui-row layui-col-space15">
+<div class="layui-row layui-col-space15">
 
-        <div class="layui-col-md6">
-            <div class="layui-card">
-                <div class="layui-card-header">个人资料</div>
-                <div class="layui-card-body">
-                    <form class="layui-form" id="profileForm" lay-filter="profileForm">
-                        <div class="layui-form-item">
-                            <label class="layui-form-label">用户名</label>
-                            <div class="layui-input-block">
-                                <input type="text" value="@Model.UserName" class="layui-input layui-disabled" readonly />
-                                <div class="layui-word-aux layui-font-12">登录帐号由管理员维护，不支持自助修改</div>
-                            </div>
+    <div class="layui-col-md6">
+        <div class="layui-card">
+            <div class="layui-card-header">个人资料</div>
+            <div class="layui-card-body">
+                <form class="layui-form" id="profileForm" lay-filter="profileForm">
+                    <div class="layui-form-item">
+                        <label class="layui-form-label">用户名</label>
+                        <div class="layui-input-block">
+                            <input type="text" value="@Model.UserName" class="layui-input layui-disabled" readonly />
+                            <div class="layui-word-aux layui-font-12">登录帐号由管理员维护，不支持自助修改</div>
                         </div>
+                    </div>
 
-                        <div class="layui-form-item">
-                            <label class="layui-form-label"><span class="layui-font-red">*</span>邮箱</label>
-                            <div class="layui-input-block">
-                                <input type="text" name="Email" value="@Model.Email" class="layui-input" autocomplete="off"
-                                       lay-verify="required|email" lay-verType="tips" lay-reqtext="请填写邮箱地址" />
-                            </div>
+                    <div class="layui-form-item">
+                        <label class="layui-form-label"><span class="layui-font-red">*</span>邮箱</label>
+                        <div class="layui-input-block">
+                            <input type="text" name="Email" value="@Model.Email" class="layui-input" autocomplete="off"
+                                   lay-verify="required|email" lay-verType="tips" lay-reqtext="请填写邮箱地址" />
                         </div>
+                    </div>
 
-                        <div class="layui-form-item">
-                            <label class="layui-form-label">名字</label>
-                            <div class="layui-input-block">
-                                <input type="text" name="Name" value="@Model.Name" class="layui-input" autocomplete="off" />
-                            </div>
+                    <div class="layui-form-item">
+                        <label class="layui-form-label">名字</label>
+                        <div class="layui-input-block">
+                            <input type="text" name="Name" value="@Model.Name" class="layui-input" autocomplete="off" />
                         </div>
+                    </div>
 
-                        <div class="layui-form-item">
-                            <label class="layui-form-label">姓氏</label>
-                            <div class="layui-input-block">
-                                <input type="text" name="Surname" value="@Model.Surname" class="layui-input" autocomplete="off" />
-                            </div>
+                    <div class="layui-form-item">
+                        <label class="layui-form-label">姓氏</label>
+                        <div class="layui-input-block">
+                            <input type="text" name="Surname" value="@Model.Surname" class="layui-input" autocomplete="off" />
                         </div>
+                    </div>
 
-                        <div class="layui-form-item">
-                            <label class="layui-form-label">手机号</label>
-                            <div class="layui-input-block">
-                                <input type="text" name="PhoneNumber" value="@Model.PhoneNumber" class="layui-input" autocomplete="off" />
-                            </div>
+                    <div class="layui-form-item">
+                        <label class="layui-form-label">手机号</label>
+                        <div class="layui-input-block">
+                            <input type="text" name="PhoneNumber" value="@Model.PhoneNumber" class="layui-input" autocomplete="off" />
                         </div>
+                    </div>
 
-                        <input type="hidden" name="ConcurrencyStamp" value="@Model.ConcurrencyStamp" />
+                    <input type="hidden" name="ConcurrencyStamp" value="@Model.ConcurrencyStamp" />
 
-                        <div class="layui-form-item">
-                            <div class="layui-input-block">
-                                <button type="button" class="layui-btn" lay-submit lay-filter="profileSave">
-                                    <i class="layui-icon layui-icon-ok"></i> 保存资料
-                                </button>
-                            </div>
+                    <div class="layui-form-item">
+                        <div class="layui-input-block">
+                            <button type="button" class="layui-btn" lay-submit lay-filter="profileSave">
+                                <i class="layui-icon layui-icon-ok"></i> 保存资料
+                            </button>
                         </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        <div class="layui-col-md6">
-            <div class="layui-card">
-                <div class="layui-card-header">修改密码</div>
-                <div class="layui-card-body">
-                    @if (canChangePassword)
-                    {
-                        <form class="layui-form" id="passwordForm" lay-filter="passwordForm">
-                            <div class="layui-form-item">
-                                <label class="layui-form-label"><span class="layui-font-red">*</span>当前密码</label>
-                                <div class="layui-input-block">
-                                    <input type="password" name="CurrentPassword" class="layui-input" autocomplete="new-password"
-                                           lay-verify="required" lay-verType="tips" lay-reqtext="请输入当前密码" />
-                                </div>
-                            </div>
-
-                            <div class="layui-form-item">
-                                <label class="layui-form-label"><span class="layui-font-red">*</span>新密码</label>
-                                <div class="layui-input-block">
-                                    <input type="password" name="NewPassword" class="layui-input" autocomplete="new-password"
-                                           lay-verify="required" lay-verType="tips" lay-reqtext="请输入新密码" />
-                                    <div class="layui-word-aux layui-font-12">需满足系统密码策略（长度与复杂度要求）</div>
-                                </div>
-                            </div>
-
-                            <div class="layui-form-item">
-                                <label class="layui-form-label"><span class="layui-font-red">*</span>确认新密码</label>
-                                <div class="layui-input-block">
-                                    <input type="password" name="ConfirmPassword" class="layui-input" autocomplete="new-password"
-                                           lay-verify="required|confirmSame" lay-verType="tips" lay-reqtext="请再次输入新密码" />
-                                </div>
-                            </div>
-
-                            <div class="layui-form-item">
-                                <div class="layui-input-block">
-                                    <button type="button" class="layui-btn layui-btn-warm" lay-submit lay-filter="passwordSave">
-                                        <i class="layui-icon layui-icon-password"></i> 修改密码
-                                    </button>
-                                    <div class="layui-word-aux layui-font-12">修改成功后，其他已登录的会话将陆续被强制下线</div>
-                                </div>
-                            </div>
-                        </form>
-                    }
-                    else
-                    {
-                        <div class="layui-word-aux">
-                            当前帐号未设置本地密码（外部登录帐号），无法在此修改密码。
-                        </div>
-                    }
-                </div>
-            </div>
-
-            <div class="layui-card" style="margin-top:15px;">
-                <div class="layui-card-header">安全与关联</div>
-                <div class="layui-card-body">
-                    <button type="button" class="layui-btn layui-btn-normal" id="btnSecurity">
-                        <i class="layui-icon layui-icon-vercode"></i> 安全中心
-                    </button>
-                    <button type="button" class="layui-btn layui-btn-primary" id="btnTwoFactor">
-                        <i class="layui-icon layui-icon-vercode"></i> 两步验证
-                    </button>
-                    <button type="button" class="layui-btn layui-btn-primary" id="btnLinkedAccounts">
-                        <i class="layui-icon layui-icon-link"></i> 账户关联
-                    </button>
-                    <button type="button" class="layui-btn layui-btn-primary" id="btnDelegations">
-                        <i class="layui-icon layui-icon-user"></i> 用户委托
-                    </button>
-                </div>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
 
-    <script src="~/lib/layui-admin/layui/layui.js"></script>
+    <div class="layui-col-md6">
+        <div class="layui-card">
+            <div class="layui-card-header">修改密码</div>
+            <div class="layui-card-body">
+                @if (canChangePassword)
+                {
+                    <form class="layui-form" id="passwordForm" lay-filter="passwordForm">
+                        <div class="layui-form-item">
+                            <label class="layui-form-label"><span class="layui-font-red">*</span>当前密码</label>
+                            <div class="layui-input-block">
+                                <input type="password" name="CurrentPassword" class="layui-input" autocomplete="new-password"
+                                       lay-verify="required" lay-verType="tips" lay-reqtext="请输入当前密码" />
+                            </div>
+                        </div>
+
+                        <div class="layui-form-item">
+                            <label class="layui-form-label"><span class="layui-font-red">*</span>新密码</label>
+                            <div class="layui-input-block">
+                                <input type="password" name="NewPassword" class="layui-input" autocomplete="new-password"
+                                       lay-verify="required" lay-verType="tips" lay-reqtext="请输入新密码" />
+                                <div class="layui-word-aux layui-font-12">需满足系统密码策略（长度与复杂度要求）</div>
+                            </div>
+                        </div>
+
+                        <div class="layui-form-item">
+                            <label class="layui-form-label"><span class="layui-font-red">*</span>确认新密码</label>
+                            <div class="layui-input-block">
+                                <input type="password" name="ConfirmPassword" class="layui-input" autocomplete="new-password"
+                                       lay-verify="required|confirmSame" lay-verType="tips" lay-reqtext="请再次输入新密码" />
+                            </div>
+                        </div>
+
+                        <div class="layui-form-item">
+                            <div class="layui-input-block">
+                                <button type="button" class="layui-btn layui-btn-warm" lay-submit lay-filter="passwordSave">
+                                    <i class="layui-icon layui-icon-password"></i> 修改密码
+                                </button>
+                                <div class="layui-word-aux layui-font-12">修改成功后，其他已登录的会话将陆续被强制下线</div>
+                            </div>
+                        </div>
+                    </form>
+                }
+                else
+                {
+                    <div class="layui-word-aux">
+                        当前帐号未设置本地密码（外部登录帐号），无法在此修改密码。
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="layui-card" style="margin-top:15px;">
+            <div class="layui-card-header">安全与关联</div>
+            <div class="layui-card-body">
+                <button type="button" class="layui-btn layui-btn-normal" id="btnSecurity">
+                    <i class="layui-icon layui-icon-vercode"></i> 安全中心
+                </button>
+                <button type="button" class="layui-btn layui-btn-primary" id="btnTwoFactor">
+                    <i class="layui-icon layui-icon-vercode"></i> 两步验证
+                </button>
+                <button type="button" class="layui-btn layui-btn-primary" id="btnLinkedAccounts">
+                    <i class="layui-icon layui-icon-link"></i> 账户关联
+                </button>
+                <button type="button" class="layui-btn layui-btn-primary" id="btnDelegations">
+                    <i class="layui-icon layui-icon-user"></i> 用户委托
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
     <script>
         layui.config({
             base: '/lib/layui-admin/'
@@ -157,6 +142,8 @@
             var form = layui.form;
             var layer = layui.layer;
             var admin = layui.admin;
+
+            var area = 'Admin';
 
             form.verify({
                 email: function (value) {
@@ -176,13 +163,13 @@
                 var loading = layer.load(2, { shade: 0.1 });
 
                 admin.req({
-                    url: '@Url.Action("UpdateProfile", "MyProfile", new { area = "Admin" })',
+                    url: '/' + area + '/MyProfile/UpdateProfile',
                     type: 'POST',
                     data: data.field,
                     traditional: true,
                     done: function (res) {
                         layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
-                            // 成功后整页刷新：拿回新的并发令牌
+                            // 刷新以获取新并发令牌
                             location.reload();
                         });
                     },
@@ -197,7 +184,7 @@
                 var loading = layer.load(2, { shade: 0.1 });
 
                 admin.req({
-                    url: '@Url.Action("ChangePassword", "MyProfile", new { area = "Admin" })',
+                    url: '/' + area + '/MyProfile/ChangePassword',
                     type: 'POST',
                     data: data.field,
                     traditional: true,
@@ -217,7 +204,7 @@
                 layer.open({
                     type: 2,
                     title: '安全中心',
-                    content: '@Url.Action("Security", "MyProfile", new { area = "Admin" })',
+                    content: '/' + area + '/MyProfile/Security',
                     area: ['1080px', '720px'],
                     shadeClose: true,
                     btn: ['关闭'],
@@ -231,7 +218,7 @@
                 layer.open({
                     type: 2,
                     title: '两步验证',
-                    content: '@Url.Action("TwoFactor", "MyProfile", new { area = "Admin" })',
+                    content: '/' + area + '/MyProfile/TwoFactor',
                     area: ['760px', '560px'],
                     shadeClose: true,
                     btn: ['关闭'],
@@ -245,7 +232,7 @@
                 layer.open({
                     type: 2,
                     title: '账户关联',
-                    content: '@Url.Action("LinkedAccounts", "MyProfile", new { area = "Admin" })',
+                    content: '/' + area + '/MyProfile/LinkedAccounts',
                     area: ['760px', '520px'],
                     shadeClose: true,
                     btn: ['关闭'],
@@ -259,7 +246,7 @@
                 layer.open({
                     type: 2,
                     title: '用户委托',
-                    content: '@Url.Action("Delegations", "MyProfile", new { area = "Admin" })',
+                    content: '/' + area + '/MyProfile/Delegations',
                     area: ['960px', '620px'],
                     shadeClose: true,
                     btn: ['关闭'],
@@ -270,5 +257,4 @@
             });
         });
     </script>
-</body>
-</html>
+}

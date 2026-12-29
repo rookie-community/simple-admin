@@ -12,6 +12,49 @@
     white-space: nowrap;
 }
 
+/* ------------------------------ 控制台 ------------------------------ */
+/* 欢迎条头像：圆形与排版复用 layui-circle / layui-row / 字号工具类 */
+.admin-welcome-avatar {
+    width: 60px;
+    height: 60px;
+    border: 2px solid #e6f5f3;
+}
+
+/* 控制台图表：ECharts 的容器必须有确定的高度才能撑开画布 */
+.admin-chart {
+    height: 320px;
+}
+
+/* 系统信息：左标签 / 右内容的两列列表，layui 没有对应的内置组件 */
+.admin-info-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.admin-info-list li {
+    display: flex;
+    justify-content: space-between;
+    padding: 9px 0;
+    border-bottom: 1px dashed #f0f0f0;
+}
+
+.admin-info-list li:last-child {
+    border-bottom: none;
+}
+
+.admin-info-list li > em {
+    font-style: normal;
+    text-align: right;
+    word-break: break-all;
+}
+/* 列表行内 / 工具条按钮禁止文字换行：窄屏下换行会把固定宽的操作列撑爆，
+   出现按钮被裁切。layui 表格自身有横向滚动，按钮保持单行即可保证完整显示。
+   layui-btn-container 默认允许 flex-wrap 换行排列，不影响响应式。 */
+.layui-btn {
+    white-space: nowrap;
+}
+
 /* ------------------------------ 后台布局 ------------------------------ */
 /* 内容页出现横向滚动条时会连带撑宽框架页，这里裁掉 */
 .layui-layout-admin .layui-body {

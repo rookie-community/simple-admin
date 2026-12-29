@@ -1,228 +1,288 @@
-﻿@model Admin.Web.Models.HomeIndexViewModel
+@model Admin.Web.Models.HomeIndexViewModel
+@inject Microsoft.Extensions.Localization.IStringLocalizer<Admin.Localization.AdminResource> L
+@inject Microsoft.Extensions.Options.IOptions<Volo.Abp.Localization.AbpLocalizationOptions> LocalizationOptions
 @{
-    ViewData["Title"] = "Home Page";
+    // 框架页，不套用布局
     Layout = null;
+    ViewData["Title"] = "控制台";
+
+    var displayName = string.IsNullOrWhiteSpace(Model.UserName) ? "Admin" : Model.UserName;
+    var consoleUrl = Url.Action("Console", "Home") ?? "/Home/Console";
+    var profileUrl = Url.Action("Index", "MyProfile", new { area = "Admin" }) ?? "/Admin/MyProfile";
+
+    // 语言列表来自 ABP 本地化配置
+    var currentCulture = System.Globalization.CultureInfo.CurrentUICulture.Name;
+    var languages = LocalizationOptions.Value.Languages;
 
     var canSwitchTenant = Model.TenantSwitch.CanSwitch;
     var currentTenantName = Model.TenantSwitch.CurrentTenantName;
 }
-@inject Microsoft.Extensions.Localization.IStringLocalizer<Admin.Localization.AdminResource> L
-@inject Microsoft.Extensions.Options.IOptions<Volo.Abp.Localization.AbpLocalizationOptions> LocalizationOptions
-@{
-    var currentCulture = System.Globalization.CultureInfo.CurrentUICulture.Name;
-}
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="utf-8">
+    <meta charset="utf-8" />
+    <meta name="renderer" content="webkit" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>ADMIN-UI-PRO</title>
-    <meta name="renderer" content="webkit">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/layui-logo.jpg" />
-    <link href="~/lib/layui-admin/layui/css/layui.css" rel="stylesheet">
-    <link href="~/lib/layui-admin/admin-ui/css/admin.css" rel="stylesheet">
+    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/logo.png" />
+    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
+    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body class="layui-layout-body" id="LAY_home_iframe">
-    <div id="LAY_app" style="visibility: hidden">
-        <div class="layui-layout layui-layout-admin">
-            <div class="layui-header">
-                <!-- 头部区域 -->
-                <ul class="layui-nav layui-layout-left">
-                    <li class="layui-nav-item layadmin-flexible" lay-unselect>
-                        <a href="javascript:" layadmin-event="flexible" title="侧边伸缩">
-                            <i class="layui-icon layui-icon-shrink-right" id="LAY_app_flexible"></i>
-                        </a>
-                    </li>
-                    <li class="layui-nav-item layui-hide-xs" lay-unselect>
-                        <a href="login.html" target="_blank" title="前台">
+<div id="LAY_app" style="visibility: hidden">
+    <div class="layui-layout layui-layout-admin">
+        <div class="layui-header">
+            <ul class="layui-nav layui-layout-left">
+                <li class="layui-nav-item layadmin-flexible" lay-unselect>
+                    <a href="javascript:;" layadmin-event="flexible" title="侧边伸缩">
+                        <i class="layui-icon layui-icon-shrink-right" id="LAY_app_flexible"></i>
+                    </a>
+                </li>
+                <li class="layui-nav-item" lay-unselect>
+                    <a href="javascript:;" layadmin-event="refresh" title="刷新">
+                        <i class="layui-icon layui-icon-refresh-3"></i>
+                    </a>
+                </li>
+                <li class="layui-nav-item layui-hide-xs" lay-unselect>
+                    <label>
+                        <input type="text" placeholder="搜索..." autocomplete="off"
+                               class="layui-input layui-input-search" layadmin-event="serach"
+                               lay-action="https://cn.bing.com/search?q=" />
+                    </label>
+                </li>
+            </ul>
+            <ul class="layui-nav layui-layout-right" lay-filter="layadmin-layout-right">
+                @* 租户切换器，按权限渲染 *@
+                @if (canSwitchTenant)
+                {
+                    <li class="layui-nav-item" lay-unselect>
+                        <a href="javascript:;">
                             <i class="layui-icon layui-icon-website"></i>
-                        </a>
-                    </li>
-                    <li class="layui-nav-item" lay-unselect>
-                        <a href="javascript:" layadmin-event="refresh" title="刷新">
-                            <i class="layui-icon layui-icon-refresh-3"></i>
-                        </a>
-                    </li>
-                    <li class="layui-nav-item layui-hide-xs" lay-unselect>
-                        <label>
-                            <input type="text" placeholder="搜索..." autocomplete="off" class="layui-input layui-input-search" layadmin-event="serach" lay-action="https://cn.bing.com/search?q=">
-                        </label>
-                    </li>
-                </ul>
-                <ul class="layui-nav layui-layout-right" lay-filter="layadmin-layout-right">
-                    @* 租户切换器：仅宿主侧且具备 TenantManagementPermissions.Tenants.Default 时由服务端渲染 *@
-                    @if (canSwitchTenant)
-                    {
-                        <li class="layui-nav-item" lay-unselect>
-                            <a href="javascript:">
-                                <i class="layui-icon layui-icon-website"></i>
-                                <cite>@(string.IsNullOrWhiteSpace(currentTenantName) ? L["Tenant:Host"].Value : currentTenantName)</cite>
-                            </a>
-                            <dl class="layui-nav-child">
-                                <dd style="text-align: center;" class="layui-word-aux tenant-switch-item" data-tenant="">@L["Tenant:Host"]</dd>
-                                <hr>
-                                @foreach (var tenant in Model.TenantSwitch.Tenants)
-                                {
-                                    if (!string.Equals(tenant.Name, currentTenantName, StringComparison.OrdinalIgnoreCase))
-                                    {
-                                        <dd style="text-align: center;" class="tenant-switch-item" data-tenant="@tenant.Name"><a href="javascript:">@tenant.Name</a></dd>
-                                    }
-                                }
-                            </dl>
-                        </li>
-                    }
-                    <li class="layui-nav-item" lay-unselect>
-                        <a href="javascript:">
-                            <i class="layui-icon layui-icon-template-1"></i>
-                            <cite>@L["Language"]</cite>
+                            <cite>@(string.IsNullOrWhiteSpace(currentTenantName) ? L["Tenant:Host"].Value : currentTenantName)</cite>
                         </a>
                         <dl class="layui-nav-child">
-                            @foreach (var lang in LocalizationOptions.Value.Languages)
+                            <dd style="text-align: center;" class="layui-word-aux tenant-switch-item" data-tenant="">@L["Tenant:Host"]</dd>
+                            <hr />
+                            @foreach (var tenant in Model.TenantSwitch.Tenants)
                             {
-                                var isCurrent = string.Equals(lang.CultureName, currentCulture, StringComparison.OrdinalIgnoreCase)
-                                                || string.Equals(lang.UiCultureName, currentCulture, StringComparison.OrdinalIgnoreCase);
-                                <dd class="@(isCurrent ? "layui-this" : "")">
-                                    <a href="/Home/SetLanguage?culture=@lang.CultureName&amp;returnUrl=@Context.Request.Path">@lang.DisplayName</a>
-                                </dd>
+                                if (!string.Equals(tenant.Name, currentTenantName, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <dd style="text-align: center;" class="tenant-switch-item" data-tenant="@tenant.Name">
+                                        <a href="javascript:;">@tenant.Name</a>
+                                    </dd>
+                                }
                             }
                         </dl>
                     </li>
+                }
+                @* 语言切换 *@
+                <li class="layui-nav-item" lay-unselect>
+                    <a href="javascript:;">
+                        <i class="layui-icon layui-icon-template-1"></i>
+                        <cite>@L["Language"]</cite>
+                    </a>
+                    <dl class="layui-nav-child">
+                        @foreach (var lang in languages)
+                        {
+                            var isCurrent = string.Equals(lang.CultureName, currentCulture, StringComparison.OrdinalIgnoreCase)
+                                            || string.Equals(lang.UiCultureName, currentCulture, StringComparison.OrdinalIgnoreCase);
+                            <dd class="@(isCurrent ? "layui-this" : "")">
+                                <a href="@Url.Action("SetLanguage", "Home", new { culture = lang.CultureName, returnUrl = Context.Request.Path })">@lang.DisplayName</a>
+                            </dd>
+                        }
+                    </dl>
+                </li>
+                <li class="layui-nav-item layui-hide-xs" lay-unselect>
+                    <a href="javascript:;" layadmin-event="note" title="便签">
+                        <i class="layui-icon layui-icon-note"></i>
+                    </a>
+                </li>
+                <li class="layui-nav-item layui-hide-xs" lay-unselect>
+                    <a href="javascript:;" layadmin-event="theme" title="主题">
+                        <i class="layui-icon layui-icon-theme"></i>
+                    </a>
+                </li>
+                <li class="layui-nav-item layui-hide-xs" lay-unselect>
+                    <a href="javascript:;" layadmin-event="fullscreen" title="全屏">
+                        <i class="layui-icon layui-icon-screen-full"></i>
+                    </a>
+                </li>
+                <li class="layui-nav-item" lay-unselect>
+                    <a href="javascript:;">
+                        <i class="layui-icon layui-icon-username"></i>
+                        <cite>@displayName</cite>
+                    </a>
+                    <dl class="layui-nav-child">
+                        <dd style="text-align: center;"><a lay-href="@profileUrl">个人中心</a></dd>
+                        <hr />
+                        <dd layadmin-event="logout" style="text-align: center;"><a>退出</a></dd>
+                    </dl>
+                </li>
+                <li class="layui-nav-item layui-hide-xs" lay-unselect>
+                    <a href="javascript:;" layadmin-event="about" title="关于">
+                        <i class="layui-icon layui-icon-more-vertical"></i>
+                    </a>
+                </li>
+                <li class="layui-nav-item layui-show-xs-inline-block layui-hide-sm" lay-unselect>
+                    <a href="javascript:;" layadmin-event="more" title="更多">
+                        <i class="layui-icon layui-icon-more-vertical"></i>
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <div class="layui-side layui-side-menu">
+            <div class="layui-side-scroll">
+                <div class="layui-logo" lay-href="@consoleUrl">
+                    <span>ADMIN-UI-PRO</span>
+                </div>
+                @* 侧边菜单按权限渲染 *@
+                @await Html.PartialAsync("_SideMenu", Model.Menu)
+            </div>
+        </div>
+
+        <div class="layadmin-pagetabs" id="LAY_app_tabs">
+            <div class="layui-icon layadmin-tabs-control layui-icon-prev" layadmin-event="leftPage"></div>
+            <div class="layui-icon layadmin-tabs-control layui-icon-next" layadmin-event="rightPage"></div>
+            <div class="layui-icon layadmin-tabs-control layui-icon-down">
+                <ul class="layui-nav layadmin-tabs-select" lay-filter="layadmin-pagetabs-nav">
                     <li class="layui-nav-item" lay-unselect>
-                        <a lay-href="home.html" layadmin-event="message" lay-text="消息中心">
-                            <i class="layui-icon layui-icon-notice"></i>
-                            <!-- 如果有新消息，则显示小圆点 -->
-                            <span class="layui-badge-dot"></span>
-                        </a>
-                    </li>
-                    <li class="layui-nav-item layui-hide-xs" lay-unselect>
-                        <a href="javascript:" layadmin-event="note">
-                            <i class="layui-icon layui-icon-note"></i>
-                        </a>
-                    </li>
-                    <li class="layui-nav-item layui-hide-xs" lay-unselect>
-                        <a href="javascript:" layadmin-event="theme">
-                            <i class="layui-icon layui-icon-theme"></i>
-                        </a>
-                    </li>
-                    <li class="layui-nav-item layui-hide-xs" lay-unselect>
-                        <a href="javascript:" layadmin-event="fullscreen">
-                            <i class="layui-icon layui-icon-screen-full"></i>
-                        </a>
-                    </li>
-                    <li class="layui-nav-item" lay-unselect>
-                        <a href="javascript:">
-                            <img class="layui-nav-img" src="../lib/layui-admin/style/imgs/layui-logo.jpg" alt="">
-                            <cite>@(string.IsNullOrWhiteSpace(Model.UserName) ? "Admin" : Model.UserName)</cite>
-                        </a>
-                        <dl class="layui-nav-child">
-                            <dd style="text-align: center;"><a lay-href="/Admin/MyProfile">个人中心</a></dd>
-                            <hr>
-                            <dd layadmin-event="logout" style="text-align: center;"><a>退出</a></dd>
+                        <a href="javascript:;"></a>
+                        <dl class="layui-nav-child layui-anim-fadein">
+                            <dd layadmin-event="closeThisTabs"><a href="javascript:;">关闭当前标签页</a></dd>
+                            <dd layadmin-event="closeOtherTabs"><a href="javascript:;">关闭其它标签页</a></dd>
+                            <dd layadmin-event="closeRightTabs"><a href="javascript:;">关闭右侧标签页</a></dd>
+                            <dd layadmin-event="closeAllTabs"><a href="javascript:;">关闭全部标签页</a></dd>
                         </dl>
-                    </li>
-                    <li class="layui-nav-item layui-hide-xs" lay-unselect>
-                        <a href="javascript:" layadmin-event="about">
-                            <i class="layui-icon layui-icon-more-vertical"></i>
-                        </a>
-                    </li>
-                    <li class="layui-nav-item layui-show-xs-inline-block layui-hide-sm" lay-unselect>
-                        <a href="javascript:" layadmin-event="more">
-                            <i class="layui-icon layui-icon-more-vertical"></i>
-                        </a>
                     </li>
                 </ul>
             </div>
-            <!-- 侧边菜单 -->
-            <div class="layui-side layui-side-menu">
-                <div class="layui-side-scroll">
-                    <div class="layui-logo" lay-href="/Home/Console">
-                        <span>ADMIN-UI-PRO</span>
-                    </div>
-                    @await Html.PartialAsync("_SideMenu", Model.Menu)
-                </div>
+            <div class="layui-tab" lay-unauto lay-allowClose="true" lay-filter="layadmin-layout-tabs">
+                <ul class="layui-tab-title" id="LAY_app_tabsheader">
+                    @* 首页标签页仅图标 *@
+                    <li lay-id="@consoleUrl" lay-attr="@consoleUrl" class="layui-this">
+                        <i class="layui-icon layui-icon-home" title="控制台"></i>
+                    </li>
+                </ul>
             </div>
-            <!-- 页面标签 -->
-            <div class="layadmin-pagetabs" id="LAY_app_tabs">
-                <div class="layui-icon layadmin-tabs-control layui-icon-prev" layadmin-event="leftPage"></div>
-                <div class="layui-icon layadmin-tabs-control layui-icon-next" layadmin-event="rightPage"></div>
-                <div class="layui-icon layadmin-tabs-control layui-icon-down">
-                    <ul class="layui-nav layadmin-tabs-select" lay-filter="layadmin-pagetabs-nav">
-                        <li class="layui-nav-item" lay-unselect>
-                            <a href="javascript:"></a>
-                            <dl class="layui-nav-child layui-anim-fadein">
-                                <dd layadmin-event="closeThisTabs"><a href="javascript:">关闭当前标签页</a></dd>
-                                <dd layadmin-event="closeOtherTabs"><a href="javascript:">关闭其它标签页</a></dd>
-                                <dd layadmin-event="closeRightTabs"><a href="javascript:">关闭右侧标签页</a></dd>
-                                <dd layadmin-event="closeAllTabs"><a href="javascript:">关闭全部标签页</a></dd>
-                            </dl>
-                        </li>
-                    </ul>
-                </div>
-                <div class="layui-tab" lay-unauto lay-allowClose="true" lay-filter="layadmin-layout-tabs">
-                    <ul class="layui-tab-title" id="LAY_app_tabsheader">
-                        <li lay-id="/Home/Console" lay-attr="/Home/Console" class="layui-this"><i class="layui-icon layui-icon-home"></i></li>
-                    </ul>
-                </div>
-            </div>
-            <!-- 主体内容 -->
-            <div class="layui-body" id="LAY_app_body">
-                <div class="layadmin-tabsbody-item layui-show">
-                    <iframe src="/Home/Console" class="layadmin-iframe" style="border-style: none;"></iframe>
-                </div>
-            </div>
-            <!-- 辅助元素，一般用于移动设备下遮罩 -->
-            <div class="layadmin-body-shade" layadmin-event="shade"></div>
         </div>
-    </div>
-    <script src="../lib/layui-admin/layui/layui.js"></script>
-    <script>
-        layui.config({
-        base: '../lib/layui-admin/', version: true
-        }).use(['index'], function () {
 
-        layui.admin.events.logout = function () {
-        // MVC + Cookie 认证：整页跳转退出端点，由服务端清除 Cookie 后跳转登录页
-        layui.layer.confirm('确定要退出登录吗？', {
-        icon: 3,
-        title: '提示'
-        }, function (index) {
-        layui.layer.close(index);
-        location.href = '/Account/Logout';
-        });
+        <div class="layui-body" id="LAY_app_body">
+            <div class="layadmin-tabsbody-item layui-show">
+                <iframe src="@consoleUrl" frameborder="0" class="layadmin-iframe" style="border-style: none;"></iframe>
+            </div>
+        </div>
+
+        <div class="layadmin-body-shade" layadmin-event="shade"></div>
+    </div>
+</div>
+
+<script src="~/lib/layui-admin/layui/layui.js"></script>
+<script>
+    // 加载异常兜底
+    window.setTimeout(function () {
+        var app = document.getElementById('LAY_app');
+        if (app && app.style.visibility === 'hidden') {
+            app.style.visibility = 'visible';
+        }
+    }, 2000);
+
+    layui.config({
+        base: '/lib/layui-admin/', version: true
+    }).use(['index', 'layer'], function () {
+        var $ = layui.$;
+        var layer = layui.layer;
+        var admin = layui.admin;
+
+        var area = 'Admin';
+
+        // 退出登录
+        admin.events.logout = function () {
+            layer.confirm('确定要退出登录吗？', { icon: 3, title: '提示' }, function (index) {
+                layer.close(index);
+                admin.exit(function () {
+                    location.href = '/Account/Logout';
+                });
+            });
         };
 
-        // 租户切换：写服务端 __tenant cookie 后跳转注销，重新登录落在目标租户上下文
-        layui.$(document).on('click', '.tenant-switch-item', function () {
-        var tenant = layui.$(this).data('tenant') || '';
-        layui.layer.confirm('@L["Tenant:SwitchConfirm"]', {
-        icon: 3,
-        title: '@L["Tenant:Switch"]'
-        }, function (index) {
-        layui.layer.close(index);
-        var loading = layui.layer.load(1);
-        layui.$.ajax({
-        url: '/Admin/Tenants/Switch',
-        type: 'POST',
-        data: { name: tenant },
-        dataType: 'json',
-        success: function (res) {
-        layui.layer.close(loading);
-        if (res && res.code === 0) {
-        location.href = '/Account/Logout';
-        } else {
-        layui.layer.msg(res && res.msg ? res.msg : '切换失败', { icon: 2 });
-        }
-        },
-        error: function () {
-        layui.layer.close(loading);
-        layui.layer.msg('网络异常，请稍后重试', { icon: 2 });
-        }
-        });
-        });
+        // 切换租户后重新登录
+        $(document).on('click', '.tenant-switch-item', function () {
+            var tenant = $(this).data('tenant') || '';
+            layer.confirm('@L["Tenant:SwitchConfirm"]', { icon: 3, title: '@L["Tenant:Switch"]' }, function (index) {
+                layer.close(index);
+                var loading = layer.load(1);
+                admin.req({
+                    url: '/' + area + '/Tenants/Switch',
+                    type: 'POST',
+                    data: { name: tenant },
+                    traditional: true,
+                    done: function (res) {
+                        layer.msg(res.msg || '切换成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                            location.href = '/Account/Logout';
+                        });
+                    },
+                    complete: function () {
+                        layer.close(loading);
+                    }
+                });
+            });
         });
 
-        });
-    </script>
+        // iframe 加载框
+        var body = document.getElementById('LAY_app_body');
+        var loadingIndex;
+        var loadingTimer;
+
+        function syncLoading() {
+            var iframe = body.querySelector('.layadmin-tabsbody-item.layui-show iframe');
+            var loading = iframe && !iframe.dataset.loaded;
+
+            clearTimeout(loadingTimer);
+            if (!loading) {
+                if (loadingIndex !== undefined) {
+                    layer.close(loadingIndex);
+                    loadingIndex = undefined;
+                }
+            } else {
+                if (loadingIndex === undefined) {
+                    loadingIndex = layer.load();
+                }
+                // 超时兜底，避免加载框挡住后台
+                loadingTimer = setTimeout(function () {
+                    layer.close(loadingIndex);
+                    loadingIndex = undefined;
+                }, 15000);
+            }
+
+            if (iframe) {
+                iframe.onload = function () {
+                    iframe.dataset.loaded = '1';
+                    if (iframe.parentNode.classList.contains('layui-show')) {
+                        syncLoading();
+                    }
+                };
+            }
+        }
+
+        // 切换/新建标签页时同步
+        layui.admin.on('tabsPage', syncLoading);
+
+        // 刷新标签页时重置加载状态
+        var refresh = layui.admin.events.refresh;
+        layui.admin.events.refresh = function () {
+            var iframe = body.querySelector('.layadmin-tabsbody-item.layui-show iframe');
+            if (iframe) {
+                delete iframe.dataset.loaded;
+                syncLoading();
+            }
+            return refresh.apply(this, arguments);
+        };
+
+        syncLoading();
+    });
+</script>
 </body>
 </html>

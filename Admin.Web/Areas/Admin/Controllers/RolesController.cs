@@ -2,7 +2,6 @@ using Admin.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Volo.Abp.AspNetCore.Mvc;
-using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.Identity;
 
 namespace Admin.Web.Areas.Admin.Controllers;
@@ -16,27 +15,15 @@ namespace Admin.Web.Areas.Admin.Controllers;
 public class RolesController : AbpController
 {
     private readonly IIdentityRoleAppService _identityRoleAppService;
-    private readonly IPermissionChecker _permissionChecker;
 
-    public RolesController(
-        IIdentityRoleAppService identityRoleAppService,
-        IPermissionChecker permissionChecker)
+    public RolesController(IIdentityRoleAppService identityRoleAppService)
     {
         _identityRoleAppService = identityRoleAppService;
-        _permissionChecker = permissionChecker;
     }
 
-    public async Task<IActionResult> Index()
+    public IActionResult Index()
     {
-        var model = new RoleIndexViewModel
-        {
-            CanCreate = await _permissionChecker.IsGrantedAsync(IdentityPermissions.Roles.Create),
-            CanUpdate = await _permissionChecker.IsGrantedAsync(IdentityPermissions.Roles.Update),
-            CanDelete = await _permissionChecker.IsGrantedAsync(IdentityPermissions.Roles.Delete),
-            CanManagePermissions = await _permissionChecker.IsGrantedAsync(IdentityPermissions.Roles.ManagePermissions),
-        };
-
-        return View(model);
+        return View();
     }
 
     /// <summary>分页查询角色列表（layui table 数据源）。</summary>

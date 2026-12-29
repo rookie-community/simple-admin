@@ -4,7 +4,6 @@ using Admin.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Volo.Abp.AspNetCore.Mvc;
-using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.Identity;
 
 namespace Admin.Web.Areas.Admin.Controllers;
@@ -19,25 +18,15 @@ namespace Admin.Web.Areas.Admin.Controllers;
 public class OrganizationUnitsController : AbpController
 {
     private readonly IOrganizationUnitAppService _organizationUnitAppService;
-    private readonly IPermissionChecker _permissionChecker;
 
-    public OrganizationUnitsController(
-        IOrganizationUnitAppService organizationUnitAppService,
-        IPermissionChecker permissionChecker)
+    public OrganizationUnitsController(IOrganizationUnitAppService organizationUnitAppService)
     {
         _organizationUnitAppService = organizationUnitAppService;
-        _permissionChecker = permissionChecker;
     }
 
-    public async Task<IActionResult> Index()
+    public IActionResult Index()
     {
-        return View(new OrganizationUnitIndexViewModel
-        {
-            CanCreate = await _permissionChecker.IsGrantedAsync(AdminPermissions.OrganizationUnitActions.Create),
-            CanUpdate = await _permissionChecker.IsGrantedAsync(AdminPermissions.OrganizationUnitActions.Update),
-            CanDelete = await _permissionChecker.IsGrantedAsync(AdminPermissions.OrganizationUnitActions.Delete),
-            CanManageMembers = await _permissionChecker.IsGrantedAsync(AdminPermissions.OrganizationUnitActions.ManageMembers)
-        });
+        return View();
     }
 
     /// <summary>机构树数据（供左侧 layui tree 渲染）。</summary>

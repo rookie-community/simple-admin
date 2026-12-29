@@ -1,89 +1,81 @@
-@model Admin.Web.Models.ClaimTypeIndexViewModel
+@inject IPermissionChecker PermissionChecker
 @{
     ViewData["Title"] = "声明类型";
-    Layout = null;
 
-    var area = new { area = "Admin" };
-    var canCreate = Model.CanCreate;
-    var canUpdate = Model.CanUpdate;
-    var canDelete = Model.CanDelete;
+    // 按钮权限
+    var permissions = new
+    {
+        Create = await PermissionChecker.IsGrantedAsync(AdminPermissions.ClaimTypeActions.Create),
+        Update = await PermissionChecker.IsGrantedAsync(AdminPermissions.ClaimTypeActions.Update),
+        Delete = await PermissionChecker.IsGrantedAsync(AdminPermissions.ClaimTypeActions.Delete)
+    };
 }
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="utf-8" />
-    <meta name="renderer" content="webkit" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>声明类型 - ADMIN-UI-PRO</title>
-    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/layui-logo.jpg" />
-    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
-    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
-    <link rel="stylesheet" href="~/css/site.css" />
-</head>
-<body class="layui-fluid">
 
-    <div class="layui-card">
-        <div class="layui-form layui-card-header layuiadmin-card-header-auto">
-            <div class="layui-form-item">
-                <div class="layui-inline">
-                    <label class="layui-form-label">关键字</label>
-                    <div class="layui-input-inline">
-                        <input type="text" name="Filter" class="layui-input" autocomplete="off" placeholder="按声明名称筛选" />
-                    </div>
-                </div>
-                <div class="layui-inline">
-                    <button class="layui-btn" lay-submit lay-filter="claimTypeSearch">
-                        <i class="layui-icon layui-icon-search"></i> 搜索
-                    </button>
-                    <button type="button" class="layui-btn layui-btn-primary" data-type="reset">
-                        <i class="layui-icon layui-icon-refresh"></i> 重置
-                    </button>
+@* 检索条 *@
+<div class="layui-card">
+    <div class="layui-form layui-card-header layuiadmin-card-header-auto">
+        <div class="layui-form-item">
+            <div class="layui-inline">
+                <label class="layui-form-label">关键字</label>
+                <div class="layui-input-inline">
+                    <input type="text" name="Filter" class="layui-input" autocomplete="off" placeholder="按声明名称筛选" />
                 </div>
             </div>
-        </div>
-
-        <div class="layui-card-body">
-            <table id="claimTypeTable" lay-filter="claimTypeTable"></table>
+            <div class="layui-inline">
+                <button class="layui-btn" lay-submit lay-filter="claimTypeSearch">
+                    <i class="layui-icon layui-icon-search"></i> 搜索
+                </button>
+                <button type="button" class="layui-btn layui-btn-primary" data-type="reset">
+                    <i class="layui-icon layui-icon-refresh"></i> 重置
+                </button>
+            </div>
         </div>
     </div>
 
-    <script type="text/html" id="claimTypeToolbar">
-        <div class="layui-btn-container">
-            @if (canCreate)
-            {
-                <button type="button" class="layui-btn layui-btn-sm" data-type="create">
-                    <i class="layui-icon layui-icon-add-1"></i> 新增
-                </button>
-            }
-        </div>
-    </script>
+    <div class="layui-card-body">
+        <table id="claimTypeTable" lay-filter="claimTypeTable"></table>
+    </div>
+</div>
 
-    <script type="text/html" id="claimTypeRowToolbar">
-        @if (canUpdate)
+@* 左上角工具条 *@
+<script type="text/html" id="claimTypeToolbar">
+    <div class="layui-btn-container">
+        @if (permissions.Create)
         {
-            <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="edit">
-                <i class="layui-icon layui-icon-edit"></i> 编辑
-            </a>
+            <button type="button" class="layui-btn layui-btn-sm" data-type="create">
+                <i class="layui-icon layui-icon-add-1"></i> 新增
+            </button>
         }
-        @if (canDelete)
-        {
-            <a class="layui-btn layui-btn-xs layui-btn-danger {{ d.isStatic ? 'layui-btn-disabled' : '' }}" lay-event="delete">
-                <i class="layui-icon layui-icon-delete"></i> 删除
-            </a>
-        }
-        @if (!canUpdate && !canDelete)
-        {
-            <span class="layui-word-aux">无操作权限</span>
-        }
-    </script>
+    </div>
+</script>
 
-    <script type="text/html" id="claimTypeFlagsTpl">
-        {{# if(d.isStatic){ }}<span class="layui-badge layui-bg-gray">内置</span>{{# } }}
-        {{# if(d.required){ }}<span class="layui-badge layui-bg-orange">必填</span>{{# } }}
-    </script>
+@* 行内操作按钮 *@
+<script type="text/html" id="claimTypeRowToolbar">
+    @if (permissions.Update)
+    {
+        <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="edit">
+            <i class="layui-icon layui-icon-edit"></i> 编辑
+        </a>
+    }
+    @if (permissions.Delete)
+    {
+        <a class="layui-btn layui-btn-xs layui-btn-danger {{ d.isStatic ? 'layui-btn-disabled' : '' }}" lay-event="delete">
+            <i class="layui-icon layui-icon-delete"></i> 删除
+        </a>
+    }
+    @if (!permissions.Update && !permissions.Delete)
+    {
+        <span class="layui-word-aux">无操作权限</span>
+    }
+</script>
 
-    <script src="~/lib/layui-admin/layui/layui.js"></script>
+@* 单元格模板（laytpl） *@
+<script type="text/html" id="claimTypeFlagsTpl">
+    {{# if(d.isStatic){ }}<span class="layui-badge layui-bg-gray">内置</span>{{# } }}
+    {{# if(d.required){ }}<span class="layui-badge layui-bg-orange">必填</span>{{# } }}
+</script>
+
+@section Scripts {
     <script>
         layui.config({
             base: '/lib/layui-admin/'
@@ -94,21 +86,15 @@
             var admin = layui.admin;
             var form = layui.form;
 
-            var canCreate = @((canCreate ? "true" : "false"));
-            function escapeHtml(value) {
-                return String(value === null || value === undefined ? '' : value)
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/'/g, '&#39;');
-            }
+            var canCreate = @(permissions.Create ? "true" : "false");
+
+            var area = 'Admin';
 
             var urls = {
-                list: '@Url.Action("GetList", "ClaimTypes", area)',
-                create: '@Url.Action("Create", "ClaimTypes", area)',
-                edit: '@Url.Action("Edit", "ClaimTypes", area)',
-                remove: '@Url.Action("Delete", "ClaimTypes", area)'
+                list: '/' + area + '/ClaimTypes/GetList',
+                create: '/' + area + '/ClaimTypes/Create',
+                edit: '/' + area + '/ClaimTypes/Edit',
+                remove: '/' + area + '/ClaimTypes/Delete'
             };
 
             var tableIns = table.render({
@@ -117,14 +103,14 @@
                 url: urls.list,
                 method: 'get',
                 toolbar: '#claimTypeToolbar',
-                // 右侧工具栏：筛选列 / 导出 / 打印 三个默认图标 + 刷新
+                // 工具栏：默认图标 + 刷新
                 defaultToolbar: [
                     'filter',
                     'exports',
                     'print',
                     { layEvent: 'refresh', icon: 'layui-icon-refresh-3', title: '刷新' }
                 ],
-                // layui 的 'full-N' 表示「视口高度 - N」，N 取表格顶部到视口顶部的距离加底部留白 45
+                // 表格高度自适应视口
                 height: 'full-' + (Math.ceil($('#claimTypeTable').offset().top) + 45),
                 page: true,
                 limit: 10,
@@ -132,11 +118,12 @@
                 cellMinWidth: 90,
                 text: { none: '暂无数据' },
                 cols: [[
-                    { field: 'name', title: '名称', width: 220, templet: function (d) { return escapeHtml(d.name); } },
-                    { field: 'valueType', title: '值类型', width: 110, align: 'center', templet: function (d) { return escapeHtml(d.valueType) || 'String'; } },
+                    { field: 'id', title: 'ID', minWidth: 300, hide: true },
+                    { field: 'name', title: '名称', width: 220 },
+                    { field: 'valueType', title: '值类型', width: 110, align: 'center' },
                     { field: 'flags', title: '标记', width: 150, align: 'center', templet: '#claimTypeFlagsTpl' },
-                    { field: 'description', title: '描述', minWidth: 240, templet: function (d) { return escapeHtml(d.description) || '<span class="layui-word-aux">—</span>'; } },
-                    { title: '操作', width: 160, align: 'center', fixed: 'right', toolbar: '#claimTypeRowToolbar' }
+                    { field: 'description', title: '描述', minWidth: 240 },
+                    { title: '操作', width: 170, align: 'center', fixed: 'right', toolbar: '#claimTypeRowToolbar' }
                 ]]
             });
 
@@ -145,7 +132,14 @@
                 return false;
             });
 
-            // 新增 / 编辑弹层：表单页为独立 iframe，按钮条由列表页配置，点「保存」时触发子页隐藏的提交按钮
+            // 子页面保存成功回调
+            window.dialogEvents = {
+                onClaimTypeSaved: function () {
+                    tableIns.reload();
+                }
+            };
+
+            // 点击保存触发子页面提交
             function openForm(layerId, title, url) {
                 layer.open({
                     id: layerId,
@@ -156,31 +150,18 @@
                     shadeClose: false,
                     btn: ['保存', '取消'],
                     yes: function (index, layero) {
-                        window.dialogResult = false;
-
-                        // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                        var iframeWin = window[layero.find('iframe')[0]['name']];
-                        var submitBtn = iframeWin && iframeWin.document
-                            ? iframeWin.document.getElementById('claimTypeFormSubmit')
-                            : null;
-
-                        if (submitBtn) {
-                            submitBtn.click();
-                        } else {
-                            layer.msg('表单尚未加载完成，请稍后重试', { offset: '15px', icon: 2 });
-                        }
-                    },
-                    end: function () {
-                        if (window.dialogResult === true) {
-                            window.dialogResult = false;
-
-                            tableIns.reload();
+                        var iframeWin = layero.find('iframe')[0].contentWindow;
+                        if (iframeWin && iframeWin.document) {
+                            var submitBtn = iframeWin.document.getElementById('claimTypeFormSubmit');
+                            if (submitBtn) {
+                                submitBtn.click();
+                            }
                         }
                     }
                 });
             }
 
-            // 右侧工具栏的默认图标（筛选列 / 导出 / 打印）由 layui 内置处理，自定义的刷新在这里接管
+            // 自定义刷新接管
             table.on('toolbar(claimTypeTable)', function (obj) {
                 if (obj.event === 'refresh') {
                     tableIns.reload();
@@ -200,7 +181,7 @@
                         return;
                     }
 
-                    layer.confirm('确定删除声明类型「' + escapeHtml(data.name) + '」吗？该声明在用户/角色上的取值会一并清理。', { icon: 3, title: '提示' }, function (index) {
+                    layer.confirm('确定删除声明类型「' + data.name + '」吗？该声明在用户/角色上的取值会一并清理。', { icon: 3, title: '提示' }, function (index) {
                         layer.close(index);
                         var loading = layer.load(2, { shade: 0.1 });
 
@@ -235,5 +216,4 @@
             });
         });
     </script>
-</body>
-</html>
+}

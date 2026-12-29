@@ -33,19 +33,9 @@ public class JobsController : AbpController
 
     /// <summary>任务列表页。</summary>
     [HttpGet]
-    public async Task<IActionResult> Index()
+    public IActionResult Index()
     {
-        var model = new JobIndexViewModel
-        {
-            CanCreate = await _permissionChecker.IsGrantedAsync(AdminPermissions.SchedulerActions.Create),
-            CanUpdate = await _permissionChecker.IsGrantedAsync(AdminPermissions.SchedulerActions.Update),
-            CanDelete = await _permissionChecker.IsGrantedAsync(AdminPermissions.SchedulerActions.Delete),
-            CanToggle = await _permissionChecker.IsGrantedAsync(AdminPermissions.SchedulerActions.Toggle),
-            CanRunOnce = await _permissionChecker.IsGrantedAsync(AdminPermissions.SchedulerActions.RunOnce),
-            CanViewLogs = await _permissionChecker.IsGrantedAsync(AdminPermissions.SchedulerActions.ViewLogs)
-        };
-
-        return View(model);
+        return View();
     }
 
     /// <summary>分页查询任务配置（layui table 数据源）。</summary>

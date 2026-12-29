@@ -39,17 +39,9 @@ public class UsersController : AbpController
         _userSecurityAppService = userSecurityAppService;
     }
 
-    public async Task<IActionResult> Index()
+    public IActionResult Index()
     {
-        var model = new UserIndexViewModel
-        {
-            CanCreate = await _permissionChecker.IsGrantedAsync(IdentityPermissions.Users.Create),
-            CanUpdate = await _permissionChecker.IsGrantedAsync(IdentityPermissions.Users.Update),
-            CanDelete = await _permissionChecker.IsGrantedAsync(IdentityPermissions.Users.Delete),
-            CanManagePermissions = await _permissionChecker.IsGrantedAsync(IdentityPermissions.Users.ManagePermissions),
-        };
-
-        return View(model);
+        return View();
     }
 
     /// <summary>分页查询用户列表（layui table 数据源）。</summary>

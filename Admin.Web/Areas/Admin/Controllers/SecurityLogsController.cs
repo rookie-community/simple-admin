@@ -27,7 +27,7 @@ public class SecurityLogsController : AbpController
     /// <summary>安全日志列表页。</summary>
     public IActionResult Index()
     {
-        return View(new SecurityLogIndexViewModel());
+        return View();
     }
 
     /// <summary>

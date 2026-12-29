@@ -3,7 +3,7 @@
     ViewData["Title"] = "配置权限";
     Layout = "_AdminFormLayout";
 
-    // 分组标题行的序号（从 0 开始），用于把「本组全选」的作用范围限定在该组内
+    // 分组序号，用于限定「本组全选」范围
     var groupIndex = -1;
 
     var providerTitle = Model.ProviderName == "U" ? "用户" : "角色";
@@ -12,12 +12,12 @@
         ? $"，其中 {Model.InheritedCount} 项由其它主体授予（只读）"
         : string.Empty;
 
-    // 没有任何可变更项时（例如权限全部来自所属角色），就不该再提示"未勾选的会被回收"
+    // 无变更项时不提示会被回收
     var tailHint = new Microsoft.AspNetCore.Html.HtmlString(Model.SubmittableCount > 0
         ? "，<span class=\"layui-font-red\">未勾选的项在保存后会被回收</span>"
         : "，<span class=\"layui-font-red\">当前没有可变更的权限项</span>");
 }
-@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置，本页只保留一个隐藏的提交按钮 *@
+@* 保存 / 取消按钮由父页面配置 *@
 <form id="permissionForm" class="layui-form admin-permission-page" method="post"
       action="@Url.Action("Update", "Permissions", new { area = "Admin" })">
 
@@ -39,7 +39,7 @@
             {
                 groupIndex++;
 
-                @* 分组标题：勾选框只做「本组全选」，没有 name 因此不参与提交 *@
+                @* 分组标题：仅本组全选，不参与提交 *@
                 <div class="admin-permission-group">
                     <input type="checkbox" lay-skin="primary" lay-filter="permissionGroupToggle"
                            data-target-group="@groupIndex" title="@row.DisplayName"
@@ -51,22 +51,22 @@
                 <div class="admin-permission-item" data-group="@groupIndex" style="padding-left: @((row.Depth - 1) * 24)px;">
                     @if (row.IsInherited)
                     {
-                        @* 从角色等处继承来的权限：本主体无法回收，只读展示且完全不提交 *@
+                        @* 继承权限：只读展示，不提交 *@
                         <input type="checkbox" lay-skin="primary" disabled checked title="@row.DisplayName" />
                         <span class="layui-word-aux layui-font-12">继承自 @row.GrantedBy，如需取消请到来源主体上操作</span>
                     }
                     else if (!row.IsEditable)
                     {
-                        @* 当前登录账号自身没有该权限，不允许转授他人：只读展示且不提交 *@
+                        @* 当前账号无该权限：只读展示，不提交 *@
                         <input type="checkbox" lay-skin="primary" disabled @(row.IsGranted ? "checked" : null) title="@row.DisplayName" />
                         <span class="layui-word-aux layui-font-12">当前账号无权管理</span>
                     }
                     else
                     {
-                        @* 下标由控制器保证连续（只给可提交的项编号），此处直接使用 *@
+                        @* 下标由控制器保证连续 *@
                         <input type="hidden" name="Permissions[@row.Index].Name" value="@row.Name" />
 
-                        @* 勾选框在前、false 兜底在后，服务端取第一个值，未勾选时才落到 false *@
+                        @* 勾选框在前、false 兜底在后 *@
                         <input type="checkbox" name="Permissions[@row.Index].IsGranted" value="true" lay-skin="primary"
                                title="@row.DisplayName" @(row.IsGranted ? "checked" : null) />
                         <input type="hidden" name="Permissions[@row.Index].IsGranted" value="false" />
@@ -76,7 +76,7 @@
         }
     </div>
 
-    @* 隐藏提交按钮：父页面点「保存」时触发 *@
+    @* 隐藏提交按钮：父页面触发 *@
     <div class="layui-hide">
         <button type="button" class="layui-btn" lay-submit lay-filter="permissionFormSubmit" id="permissionFormSubmit">提交</button>
     </div>
@@ -84,7 +84,7 @@
 
 @section Scripts {
     <script>
-        // 校验与 AJAX 提交都在本页完成，弹层的「保存 / 取消」按钮由父页面（列表页）配置
+        // 校验与提交都在本页完成
         layui.config({
             base: '/lib/layui-admin/'
         }).use(['index', 'form', 'layer'], function () {
@@ -95,8 +95,7 @@
 
             form.render('checkbox');
 
-            // 「本组全选」：只切换当前分组下的勾选框；不可修改的项保持原状。
-            // 直接同步 layui 的样式类，避免 form.render 反复渲染出重复的复选框外壳。
+            // 本组全选：同步样式类避免重复渲染
             form.on('checkbox(permissionGroupToggle)', function (data) {
                 var group = $(data.elem).data('targetGroup');
                 var checked = data.elem.checked;
@@ -113,7 +112,7 @@
                 });
             });
 
-            // 父页面点「保存」时触发表单内隐藏的提交按钮，校验与 AJAX 提交都在本页完成
+            // 父页面触发隐藏提交按钮
             form.on('submit(permissionFormSubmit)', function () {
                 var loading = layer.load(2, { shade: 0.1 });
 
@@ -123,8 +122,10 @@
                     data: $('#permissionForm').serialize(),
                     done: function (res) {
                         layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
-                            // 标记操作成功，由父页面在弹层关闭时刷新表格
-                            parent.dialogResult = true;
+                            // 通知父页面保存成功
+                            if (parent.dialogEvents && parent.dialogEvents.onPermissionSaved) {
+                                parent.dialogEvents.onPermissionSaved();
+                            }
 
                             var parentLayer = parent.layer;
                             var index = parentLayer.getFrameIndex(window.name);

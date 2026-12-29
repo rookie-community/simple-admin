@@ -41,7 +41,7 @@ public class FeaturesController : AbpController
     /// <summary>功能管理列表页。</summary>
     public IActionResult Index()
     {
-        return View(new FeatureIndexViewModel { CanManage = true });
+        return View();
     }
 
     /// <summary>分页查询租户列表（layui table 数据源，复用上期租户数据源）。</summary>

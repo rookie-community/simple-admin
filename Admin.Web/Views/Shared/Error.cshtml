@@ -1,9 +1,6 @@
 ﻿@model ErrorViewModel
 @{
-    // 通用错误页（/Home/Error）。
-    // 刻意做成自包含文档：错误可能发生在后台外壳不可用时，页面不能依赖视图组件与登录态。
-    // 必须 Layout = null —— Views/_ViewStart.cshtml 默认套 Views/Shared/_Layout.cshtml（Bootstrap 脚手架布局），
-    // 否则会二次包裹导致双导航栏、layui 被塞进 div.container、两套 CSS 冲突。
+    // 自包含错误页，不依赖外壳与登录态
     ViewData["Title"] = "出错了";
     Layout = null;
 }
@@ -14,12 +11,12 @@
     <meta name="renderer" content="webkit" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>出错了 - ADMIN-UI-PRO</title>
-    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/layui-logo.jpg" />
-    @* 仅依赖样式，不引 JS：即使资源未加载，下方关键信息也有内联样式兜底可读 *@
+    <title>@ViewData["Title"] - ADMIN-UI-PRO</title>
+    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/logo.png" />
+    @* 仅样式，内联样式兜底 *@
     <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
     <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
-    <link rel="stylesheet" href="~/css/site.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
 

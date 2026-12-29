@@ -1,137 +1,308 @@
-﻿@{
+@{
     ViewData["Title"] = "控制台";
-    Layout = null;
+
+    var displayName = User.FindFirst("display_name")?.Value ?? User.Identity?.Name ?? "访客";
 }
-@inject Microsoft.Extensions.Localization.IStringLocalizer<Admin.Localization.AdminResource> L
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="utf-8">
-    <title>ADMIN-UI-PRO</title>
-    <meta name="renderer" content="webkit">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/layui-logo.jpg" />
-    <link href="~/lib/layui-admin/layui/css/layui.css" rel="stylesheet" />
-    <link href="~/lib/layui-admin/layui/css/layedit.css" rel="stylesheet">
-    <link href="~/lib/layui-admin/admin-ui/css/admin.css" rel="stylesheet">
-</head>
-<body class="layui-fluid">
-    @* T04/Q6：功能驱动的"聊天控制台"演示入口。显隐数据源 = /api/abp/application-configuration 的
-       features 节（Admin.EnableChatConsole 已标 isVisibleToClients=true），页面加载取一次，开关后刷新生效。
-       仅演示入口，不牵动真实业务菜单。 *@
-    <div class="layui-card" id="chatConsoleCard" style="display: none;">
-        <div class="layui-card-header">
-            @L["Home:ChatConsole:Title"].Value
-        </div>
-        <div class="layui-card-body">
-            <div class="layui-word-aux" style="padding-bottom: 10px;">
-                @L["Home:ChatConsole:Description"].Value
+
+@* 欢迎条 *@
+<div class="layui-card">
+    <div class="layui-card-body">
+        <div class="layui-row layui-col-space15">
+            <div class="layui-col-md1">
+                <img class="admin-welcome-avatar layui-circle" src="~/lib/layui-admin/style/imgs/template/portrait.png" alt="头像" />
             </div>
-            <button type="button" class="layui-btn layui-btn-normal" id="openChatConsoleBtn">
-                <i class="layui-icon layui-icon-dialogue"></i> @L["Home:ChatConsole:Open"].Value
-            </button>
+            <div class="layui-col-md11">
+                <h2 class="layui-font-20">你好，@displayName！</h2>
+                <p class="layui-word-aux">欢迎使用 ADMIN-UI-PRO，这是一套基于 Layui Admin 与 ASP.NET Core (ABP) 的后台管理框架。</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* 数据卡片 *@
+<div class="layui-row layui-col-space15">
+    <div class="layui-col-md3 layui-col-sm6">
+        <div class="layui-card">
+            <div class="layui-card-body layadmin-backlog">
+                <a href="javascript:;" class="layadmin-backlog-body">
+                    <h3>在线用户</h3>
+                    <p><cite>1,286</cite></p>
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="layui-col-md3 layui-col-sm6">
+        <div class="layui-card">
+            <div class="layui-card-body layadmin-backlog">
+                <a href="javascript:;" class="layadmin-backlog-body">
+                    <h3>今日访问</h3>
+                    <p><cite>8,432</cite></p>
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="layui-col-md3 layui-col-sm6">
+        <div class="layui-card">
+            <div class="layui-card-body layadmin-backlog">
+                <a href="javascript:;" class="layadmin-backlog-body">
+                    <h3>待处理任务</h3>
+                    <p><cite>76</cite></p>
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="layui-col-md3 layui-col-sm6">
+        <div class="layui-card">
+            <div class="layui-card-body layadmin-backlog">
+                <a href="javascript:;" class="layadmin-backlog-body">
+                    <h3>系统公告</h3>
+                    <p><cite>12</cite></p>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="layui-row layui-col-space15">
+    <div class="layui-col-md7">
+        <div class="layui-card">
+            <div class="layui-card-header">
+                访问趋势
+                <span class="admin-card-header-tip layui-font-12 layui-font-gray">静态演示数据</span>
+            </div>
+            <div class="layui-card-body">
+                @* 图表容器，高度见 .admin-chart *@
+                <div id="chartTrend" class="admin-chart"></div>
+            </div>
         </div>
     </div>
 
-    <div class="layui-card">
-        <div class="layui-card-header">
-            <script type="text/html" template>
-                            LayuiAdmin v{{ layui.admin.v }}（Layui v{{ layui.v }}）
-            </script>
-        </div>
-        <div class="layui-card-body">
-            <label for="edit"></label>
-            <textarea id="edit" name="edit" class="layui-hide"></textarea>
+    <div class="layui-col-md5">
+        <div class="layui-card">
+            <div class="layui-card-header">系统信息</div>
+            <div class="layui-card-body">
+                <ul class="admin-info-list">
+                    <li><span class="layui-word-aux">系统名称</span><em>ADMIN-UI-PRO</em></li>
+                    <li><span class="layui-word-aux">前端框架</span><em>Layui Admin</em></li>
+                    <li><span class="layui-word-aux">LayuiAdmin 版本</span><em data-version="admin">--</em></li>
+                    <li><span class="layui-word-aux">Layui 版本</span><em data-version="layui">--</em></li>
+                    <li><span class="layui-word-aux">服务端</span><em>@System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription</em></li>
+                    <li><span class="layui-word-aux">当前用户</span><em>@displayName</em></li>
+                    <li><span class="layui-word-aux">服务器时间</span><em>@DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")</em></li>
+                </ul>
+            </div>
         </div>
     </div>
-    <script src="../lib/layui-admin/layui/layui.js"></script>
+</div>
+
+<div class="layui-row layui-col-space15">
+    <div class="layui-col-md6">
+        <div class="layui-card">
+            <div class="layui-card-header">
+                访问来源分布
+                <span class="admin-card-header-tip layui-font-12 layui-font-gray">静态演示数据</span>
+            </div>
+            <div class="layui-card-body">
+                <div id="chartSource" class="admin-chart"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="layui-col-md6">
+        <div class="layui-card">
+            <div class="layui-card-header">
+                各模块访问量
+                <span class="admin-card-header-tip layui-font-12 layui-font-gray">静态演示数据</span>
+            </div>
+            <div class="layui-card-body">
+                <div id="chartModule" class="admin-chart"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
     <script>
-        layui.config({
-        base: '../lib/layui-admin/', version: true,
-        layimPath: '../lib/layui-admin/modules/layim/',
-        layimResPath: '../lib/layui-admin/modules/layim/res/'
-        }).use(['index', 'layedit', 'layim'], function () {
+        // 演示数据，接入接口时替换
+        var adminChartData = {
+            // 折线图
+            trend: {
+                categories: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+                series: [
+                    { name: '访问量', data: [820, 932, 901, 934, 1290, 1330, 1320, 1450, 1520, 1490, 1610, 1730] },
+                    { name: '独立访客', data: [420, 532, 501, 534, 690, 730, 720, 850, 920, 890, 1010, 1130] }
+                ]
+            },
 
-        // Feature 驱动演示入口显隐（D7）：读取 application-configuration 下发的 features 节
-        layui.$.ajax({
-        url: '/api/abp/application-configuration',
-        type: 'GET',
-        dataType: 'json'
-        }).done(function (config) {
-        var featureValue = config
-        && config.features
-        && config.features.values
-        ? config.features.values['Admin.EnableChatConsole'] : null;
+            // 饼图
+            source: [
+                { name: '直接访问', value: 3350 },
+                { name: '搜索引擎', value: 2860 },
+                { name: '外部链接', value: 1480 },
+                { name: '社交媒体', value: 960 },
+                { name: '其它渠道', value: 350 }
+            ],
 
-        if (featureValue === 'true') {
-        layui.$('#chatConsoleCard').show();
-        }
-        });
+            // 柱状图
+            module: {
+                categories: ['用户管理', '角色权限', '租户管理', '组织架构', '任务调度', '系统日志'],
+                data: [1860, 1240, 980, 1520, 760, 1130]
+            }
+        };
 
-        // 演示入口点击：复用既有 LayIM AI 对话窗口
-        layui.$(document).on('click', '#openChatConsoleBtn', function () {
-        layui.layim.chat({
-        type: 'ai', id: 'ai',
-        username: `LayIM v${layui.layim.v}`,
-        avatar: '../lib/layui-admin/style/imgs/layui-logo.jpg',
-        new: true, enableLocalChatlog: false
-        });
-        });
+        // 加载主题自带的 echarts
+        layui.extend({
+            echarts: '/lib/layui-admin/modules/echarts',
+            echartsTheme: '/lib/layui-admin/modules/echartsTheme'
+        }).use(['layer', 'echarts', 'echartsTheme'], function () {
+            var $ = layui.$;
+            var echarts = layui.echarts;
+            var echartsTheme = layui.echartsTheme;
 
-        layui.layedit.build('edit', {
-        height: 320, type: 'GET', uploadImage: {url: 'json/upload.json'}
-        });
+            // 版本号由框架运行时提供
+            function resolveLayui() {
+                try {
+                    if (window.top !== window && window.top.layui) {
+                        return window.top.layui;
+                    }
+                } catch (e) {
+                    // 跨域时回退当前窗口
+                }
+                return layui;
+            }
 
-        layui.util.fixbar({
-        default: false,
-        bars: [{icon: 'layui-icon-dialogue'}],
-        on: {
-        click: function () {
-        layui.layim.chat({
-        type: 'ai', id: 'ai',
-        username: `LayIM v${layui.layim.v}`,
-        avatar: '../lib/layui-admin/style/imgs/layui-logo.jpg',
-        new: true, enableLocalChatlog: false
-        });
-        }
-        }
-        });
+            function fillVersions(retry) {
+                var host = resolveLayui();
+                var layuiVer = host && host.v ? host.v : '';
+                var adminVer = host && host.admin && host.admin.v ? host.admin.v : '';
+                $('[data-version="layui"]').text(layuiVer ? 'v' + layuiVer : '--');
+                $('[data-version="admin"]').text(adminVer ? 'v' + adminVer : '--');
+                // admin 模块未就绪，稍后重试
+                if ((!layuiVer || !adminVer) && retry > 0) {
+                    setTimeout(function () {
+                        fillVersions(retry - 1);
+                    }, 200);
+                }
+            }
 
-        window.setTimeout(function () {
-        layui.layim.chat({
-        type: 'ai', id: 'ai',
-        username: `LayIM v${layui.layim.v}`,
-        avatar: '../lib/layui-admin/style/imgs/layui-logo.jpg',
-        new: true, enableLocalChatlog: false
-        });
-        }, 200);
+            fillVersions(10);
 
-        layui.layim.config({
-        contactsPanel: false, uploadImage: {url: 'json/upload.json'},
-        init: {user: {id: 'me', username: '我', avatar: '../lib/layui-admin/style/imgs/layui-logo.jpg'}}
-        });
-        layui.layim.extendChatTools([{icon: 'layui-icon-set-sm', onClick: 'set'}]);
-        layui.layim.on('backgroundImage', function (data) {
-        layui.$('.layui-layim-chat').css({'background-image': data.src ? 'url(' + data.src + ')' : 'none'});
-        });
-        layui.layim.on('sendMessage', function (data) {
-        const user = data.user, receiver = data.receiver;
-        if (receiver.type === 'ai') {
-        let buffer = '', msg = user.content.replace('吗', '').replace('?', '!').replace('？', '！').split('');
-        let stream = window.setInterval(function () {
-        buffer += msg.shift();
-        layui.layim.getMessage({
-        ...receiver,
-        content: `${buffer}${msg.length === 0 ? '' : ' _'}`,
-        finished: msg.length === 0
-        });
-        if (msg.length === 0) return window.clearInterval(stream);
-        }, 500);
-        }
-        });
+            // 统一线条与网格颜色
+            var axisLineStyle = { lineStyle: { color: '#e6e6e6' } };
+            var splitLineStyle = { lineStyle: { color: '#f2f2f2' } };
+            var instances = [];
 
+            function createChart(id, option) {
+                var elem = document.getElementById(id);
+                if (!elem) {
+                    return;
+                }
+                var instance = echarts.init(elem, echartsTheme);
+                instance.setOption(option);
+                instances.push(instance);
+            }
+
+            createChart('chartTrend', {
+                tooltip: { trigger: 'axis' },
+                legend: { x: 'right', y: 'top', data: ['访问量', '独立访客'] },
+                grid: { x: 45, y: 40, x2: 15, y2: 30, borderWidth: 0 },
+                xAxis: [{
+                    type: 'category',
+                    boundaryGap: false,
+                    data: adminChartData.trend.categories,
+                    axisLine: axisLineStyle,
+                    axisTick: { show: false },
+                    splitLine: { show: false }
+                }],
+                yAxis: [{
+                    type: 'value',
+                    axisLine: { show: false },
+                    axisTick: { show: false },
+                    splitArea: { show: false },
+                    splitLine: splitLineStyle
+                }],
+                series: adminChartData.trend.series.map(function (item, index) {
+                    return {
+                        name: item.name,
+                        type: 'line',
+                        symbolSize: 4,
+                        itemStyle: {
+                            normal: {
+                                color: index === 0 ? '#16baaa' : '#1E9FFF',
+                                lineStyle: { width: 2, shadowBlur: 0 },
+                                // 首条曲线加浅色面积
+                                areaStyle: index === 0 ? { type: 'default', color: 'rgba(22,186,170,0.12)' } : undefined
+                            }
+                        },
+                        data: item.data
+                    };
+                })
+            });
+
+            createChart('chartSource', {
+                tooltip: { trigger: 'item', formatter: '{b}：{c} ({d}%)' },
+                legend: {
+                    orient: 'vertical',
+                    x: 'right',
+                    y: 'center',
+                    itemWidth: 10,
+                    itemHeight: 10,
+                    textStyle: { color: '#666' },
+                    data: adminChartData.source.map(function (item) {
+                        return item.name;
+                    })
+                },
+                series: [{
+                    name: '访问来源',
+                    type: 'pie',
+                    radius: ['45%', '70%'],
+                    center: ['38%', '50%'],
+                    itemStyle: {
+                        normal: {
+                            // 扇区不显示文字
+                            label: { show: false },
+                            labelLine: { show: false },
+                            borderWidth: 2,
+                            borderColor: '#fff'
+                        }
+                    },
+                    data: adminChartData.source
+                }]
+            });
+
+            createChart('chartModule', {
+                tooltip: { trigger: 'axis' },
+                grid: { x: 45, y: 20, x2: 15, y2: 40, borderWidth: 0 },
+                xAxis: [{
+                    type: 'category',
+                    data: adminChartData.module.categories,
+                    axisLine: axisLineStyle,
+                    axisTick: { show: false },
+                    splitLine: { show: false },
+                    axisLabel: { textStyle: { color: '#999' } }
+                }],
+                yAxis: [{
+                    type: 'value',
+                    axisLine: { show: false },
+                    axisTick: { show: false },
+                    splitArea: { show: false },
+                    splitLine: splitLineStyle
+                }],
+                series: [{
+                    name: '访问量',
+                    type: 'bar',
+                    barMaxWidth: 28,
+                    itemStyle: { normal: { color: '#16baaa' } },
+                    data: adminChartData.module.data
+                }]
+            });
+
+            // 窗口变化时重绘图表
+            $(window).on('resize', function () {
+                $.each(instances, function (_, instance) {
+                    instance.resize();
+                });
+            });
         });
     </script>
-</body>
-</html>
+}

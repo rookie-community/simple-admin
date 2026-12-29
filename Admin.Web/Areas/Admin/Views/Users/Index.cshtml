@@ -1,98 +1,105 @@
-@model Admin.Web.Models.UserIndexViewModel
+@inject IPermissionChecker PermissionChecker
 @{
     ViewData["Title"] = "用户管理";
-    Layout = null;
 
-    // 按钮按权限显示，与控制器上的 [Authorize] 同源；隐藏只为少打扰用户，真正的拦截在服务端
-    var area = new { area = "Admin" };
+    // 按钮权限
+    var permissions = new
+    {
+        Create = await PermissionChecker.IsGrantedAsync(IdentityPermissions.Users.Create),
+        Update = await PermissionChecker.IsGrantedAsync(IdentityPermissions.Users.Update),
+        Delete = await PermissionChecker.IsGrantedAsync(IdentityPermissions.Users.Delete),
+        ManagePermissions = await PermissionChecker.IsGrantedAsync(IdentityPermissions.Users.ManagePermissions)
+    };
 }
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="utf-8" />
-    <meta name="renderer" content="webkit" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>用户管理 - ADMIN-UI-PRO</title>
-    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/layui-logo.jpg" />
-    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
-    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
-    <link rel="stylesheet" href="~/css/site.css" />
-</head>
-<body class="layui-fluid">
 
-    @* 检索条直接铺在卡片头部（layuiAdmin 的 header-auto 布局） *@
-    <div class="layui-card">
-        <div class="layui-form layui-card-header layuiadmin-card-header-auto">
-            <div class="layui-form-item">
-                <div class="layui-inline">
-                    <label class="layui-form-label">关键字</label>
-                    <div class="layui-input-inline">
-                        <input type="text" name="filter" class="layui-input" autocomplete="off"
-                               lay-affix="clear" placeholder="用户名 / 姓名 / 邮箱 / 电话" />
-                    </div>
-                </div>
-                <div class="layui-inline">
-                    <button class="layui-btn" lay-submit lay-filter="userSearch">
-                        <i class="layui-icon layui-icon-search"></i> 搜索
-                    </button>
-                    <button type="button" class="layui-btn layui-btn-primary" data-type="reset">
-                        <i class="layui-icon layui-icon-refresh"></i> 重置
-                    </button>
+@* 检索条 *@
+<div class="layui-card">
+    <div class="layui-form layui-card-header layuiadmin-card-header-auto">
+        <div class="layui-form-item">
+            <div class="layui-inline">
+                <label class="layui-form-label">关键字</label>
+                <div class="layui-input-inline">
+                    <input type="text" name="filter" class="layui-input" placeholder="用户名 / 姓名 / 邮箱 / 电话"
+                           autocomplete="off" lay-affix="clear" />
                 </div>
             </div>
-        </div>
-
-        <div class="layui-card-body">
-            <table id="userTable" lay-filter="userTable"></table>
+            <div class="layui-inline">
+                <button class="layui-btn" lay-submit lay-filter="userSearch">
+                    <i class="layui-icon layui-icon-search"></i> 搜索
+                </button>
+                <button type="button" class="layui-btn layui-btn-primary" data-type="reset">
+                    <i class="layui-icon layui-icon-refresh"></i> 重置
+                </button>
+            </div>
         </div>
     </div>
 
-    @* 左上角工具条：按钮用 data-type 声明操作类型，由页面统一分发到 active *@
-    <script type="text/html" id="userTableToolbar">
-        @if (Model.CanCreate)
-        {
-            <button type="button" class="layui-btn layui-btn-sm" data-type="add">
-                <i class="layui-icon layui-icon-add-1"></i> 新增用户
-            </button>
-        }
-        @if (Model.CanDelete)
-        {
-            <button type="button" class="layui-btn layui-btn-sm layui-btn-danger" data-type="batchDelete">
-                <i class="layui-icon layui-icon-delete"></i> 批量删除
-            </button>
-        }
-    </script>
+    <div class="layui-card-body">
+        <table id="userTable" lay-filter="userTable"></table>
+    </div>
+</div>
 
-    @* 行内操作按钮：查看人人可见，其余按权限渲染 *@
-    <script type="text/html" id="userRowToolbar">
-        <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="detail">
-            <i class="layui-icon layui-icon-form"></i> 查看
+@* 左上角工具条 *@
+<script type="text/html" id="userTableToolbar">
+    @if (permissions.Create)
+    {
+        <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" data-type="add">
+            <i class="layui-icon layui-icon-add-1"></i> 新增用户
+        </button>
+    }
+    @if (permissions.Delete)
+    {
+        <button type="button" class="layui-btn layui-btn-sm layui-btn-danger" data-type="batchDelete">
+            <i class="layui-icon layui-icon-delete"></i> 批量删除
+        </button>
+    }
+</script>
+
+@* 行内操作按钮 *@
+<script type="text/html" id="userRowToolbar">
+    <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="detail">
+        <i class="layui-icon layui-icon-form"></i> 查看
+    </a>
+    @if (permissions.Update)
+    {
+        <a class="layui-btn layui-btn-xs" lay-event="edit">
+            <i class="layui-icon layui-icon-edit"></i> 编辑
         </a>
-        @if (Model.CanUpdate)
-        {
-            <a class="layui-btn layui-btn-xs" lay-event="edit">
-                <i class="layui-icon layui-icon-edit"></i> 编辑
-            </a>
-            <a class="layui-btn layui-btn-xs layui-btn-warm" lay-event="password">
-                <i class="layui-icon layui-icon-password"></i> 重置密码
-            </a>
-        }
-        @if (Model.CanManagePermissions)
-        {
-            <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="permission">
-                <i class="layui-icon layui-icon-auz"></i> 权限配置
-            </a>
-        }
-        @if (Model.CanDelete)
-        {
-            <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="delete">
-                <i class="layui-icon layui-icon-delete"></i> 删除
-            </a>
-        }
-    </script>
+        <a class="layui-btn layui-btn-xs layui-btn-warm" lay-event="password">
+            <i class="layui-icon layui-icon-password"></i> 重置密码
+        </a>
+    }
+    @if (permissions.ManagePermissions)
+    {
+        <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="permission">
+            <i class="layui-icon layui-icon-auz"></i> 权限配置
+        </a>
+    }
+    @if (permissions.Delete)
+    {
+        <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="delete">
+            <i class="layui-icon layui-icon-delete"></i> 删除
+        </a>
+    }
+</script>
 
-    <script src="~/lib/layui-admin/layui/layui.js"></script>
+@* 单元格模板（laytpl） *@
+<script type="text/html" id="userFullNameTpl">
+    {{# if (d.name || d.surname) { }}
+        {{ (d.name || '') + (d.surname ? ' ' + d.surname : '') }}
+    {{# } else { }}
+        <span class="layui-word-aux">—</span>
+    {{# } }}
+</script>
+<script type="text/html" id="userStatusTpl">
+    {{# if (d.isActive) { }}
+        <span class="layui-badge layui-bg-green">已启用</span>
+    {{# } else { }}
+        <span class="layui-badge layui-bg-gray">已停用</span>
+    {{# } }}
+</script>
+
+@section Scripts {
     <script>
         layui.config({
             base: '/lib/layui-admin/'
@@ -103,59 +110,29 @@
             var layer = layui.layer;
             var admin = layui.admin;
 
-            function escapeHtml(value) {
-                return String(value === null || value === undefined ? '' : value)
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/'/g, '&#39;');
-            }
-
-            function pad(value) {
-                return value < 10 ? '0' + value : '' + value;
-            }
-
-            // 主键为 Guid，列表里只展示前 8 位，完整值放在 title 上
-            function shortId(value) {
-                var text = value === null || value === undefined ? '' : String(value);
-                return '<span title="' + escapeHtml(text) + '">' + escapeHtml(text.substring(0, 8)) + '</span>';
-            }
-
-            // 列表里的日期只到分钟
-            function formatDate(value) {
-                var date = new Date(value);
-                if (!value || isNaN(date.getTime())) {
-                    return '—';
-                }
-
-                return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
-                    + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
-            }
+            var area = 'Admin';
 
             var urls = {
-                list: '@Url.Action("GetList", "Users", area)',
-                create: '@Url.Action("Create", "Users", area)',
-                edit: '@Url.Action("Edit", "Users", area)',
-                update: '@Url.Action("Update", "Users", area)',
-                detail: '@Url.Action("Detail", "Users", area)',
-                resetPassword: '@Url.Action("ResetPassword", "Users", area)',
-                del: '@Url.Action("Delete", "Users", area)',
-                batchDelete: '@Url.Action("BatchDelete", "Users", area)',
-                // 权限配置不再经过独立的权限管理页，直接打开权限树弹层
-                permission: '@Url.Action("Configure", "Permissions", area)'
+                list: '/' + area + '/Users/GetList',
+                create: '/' + area + '/Users/Create',
+                edit: '/' + area + '/Users/Edit',
+                detail: '/' + area + '/Users/Detail',
+                resetPassword: '/' + area + '/Users/ResetPassword',
+                del: '/' + area + '/Users/Delete',
+                batchDelete: '/' + area + '/Users/BatchDelete',
+                // 直接打开权限树弹层
+                permission: '/' + area + '/Permissions/Configure'
             };
 
             var tableIns = table.render({
                 elem: '#userTable',
-                // 显式指定 id，工具栏的「批量删除」要靠它取回勾选行
                 id: 'userTable',
                 url: urls.list,
                 method: 'get',
                 toolbar: '#userTableToolbar',
-                // 右侧工具栏：筛选列 / 导出 / 打印 三个默认图标
+                // 工具栏：默认图标
                 defaultToolbar: ['filter', 'exports', 'print'],
-                // layui 的 'full-N' 表示「视口高度 - N」，N 取表格顶部到视口顶部的距离加底部留白 45
+                // 表格高度自适应视口
                 height: 'full-' + (Math.ceil($('#userTable').offset().top) + 45),
                 page: true,
                 limit: 10,
@@ -164,25 +141,14 @@
                 text: { none: '暂无数据' },
                 cols: [[
                     { type: 'checkbox', fixed: 'left' },
-                    { field: 'id', title: 'ID', width: 110, templet: function (d) { return shortId(d.id); } },
-                    { field: 'userName', title: '用户名', minWidth: 150, sort: true, templet: function (d) { return escapeHtml(d.userName); } },
-                    {
-                        field: 'name', title: '姓名', minWidth: 130, templet: function (d) {
-                            var name = ((d.name || '') + ' ' + (d.surname || '')).trim();
-                            return name ? escapeHtml(name) : '<span class="layui-word-aux">—</span>';
-                        }
-                    },
-                    { field: 'email', title: '邮箱', minWidth: 200, sort: true, templet: function (d) { return escapeHtml(d.email) || '<span class="layui-word-aux">—</span>'; } },
-                    { field: 'phoneNumber', title: '电话', minWidth: 140, templet: function (d) { return escapeHtml(d.phoneNumber) || '<span class="layui-word-aux">—</span>'; } },
-                    {
-                        field: 'isActive', title: '状态', width: 100, align: 'center', sort: true, templet: function (d) {
-                            return d.isActive
-                                ? '<span class="layui-badge layui-bg-green">已启用</span>'
-                                : '<span class="layui-badge layui-bg-gray">已停用</span>';
-                        }
-                    },
-                    { field: 'creationTime', title: '创建时间', width: 170, sort: true, templet: function (d) { return formatDate(d.creationTime); } },
-                    // 操作列宽度需容纳 查看 / 编辑 / 重置密码 / 权限配置 / 删除 五个按钮，过窄会被单元格裁切
+                    { field: 'id', title: 'ID', minWidth: 300, hide: true },
+                    { field: 'userName', title: '用户名', minWidth: 150, sort: true },
+                    { field: 'name', title: '姓名', minWidth: 130, templet: '#userFullNameTpl' },
+                    { field: 'email', title: '邮箱', minWidth: 200, sort: true },
+                    { field: 'phoneNumber', title: '电话', minWidth: 140 },
+                    { field: 'isActive', title: '状态', width: 100, align: 'center', sort: true, templet: '#userStatusTpl' },
+                    { field: 'creationTime', title: '创建时间', minWidth: 200, sort: true },
+                    // 操作列需容纳五个按钮
                     { title: '操作', width: 420, align: 'center', fixed: 'right', toolbar: '#userRowToolbar' }
                 ]]
             });
@@ -192,8 +158,19 @@
                 return false;
             });
 
-            // 操作统一收进 active，再按类型名分发；新增不需要行数据
+            // 子页面保存成功回调
+            window.dialogEvents = {
+                onUserSaved: function () {
+                    tableIns.reload();
+                },
+                onPermissionSaved: function () {
+                    tableIns.reload();
+                }
+            };
+
+            // 操作分发
             var active = {
+                // 点击保存触发子页面提交
                 add: function () {
                     layer.open({
                         id: 'usersCreateLayer',
@@ -204,25 +181,12 @@
                         shadeClose: false,
                         btn: ['保存', '取消'],
                         yes: function (index, layero) {
-                            window.dialogResult = false;
-
-                            // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframeWin = window[layero.find('iframe')[0]['name']];
-                            var submitBtn = iframeWin && iframeWin.document
-                                ? iframeWin.document.getElementById('userFormSubmit')
-                                : null;
-
-                            if (submitBtn) {
-                                submitBtn.click();
-                            } else {
-                                layer.msg('表单尚未加载完成，请稍后重试', { offset: '15px', icon: 2 });
-                            }
-                        },
-                        end: function () {
-                            if (window.dialogResult === true) {
-                                window.dialogResult = false;
-
-                                tableIns.reload();
+                            var iframeWin = layero.find('iframe')[0].contentWindow;
+                            if (iframeWin && iframeWin.document) {
+                                var submitBtn = iframeWin.document.getElementById('userFormSubmit');
+                                if (submitBtn) {
+                                    submitBtn.click();
+                                }
                             }
                         }
                     });
@@ -232,31 +196,18 @@
                     layer.open({
                         id: 'usersEditLayer',
                         type: 2,
-                        title: '编辑用户 - ' + escapeHtml(row.userName),
+                        title: '编辑用户 - ' + row.userName,
                         content: urls.edit + '?id=' + encodeURIComponent(row.id),
                         area: ['640px', '520px'],
                         shadeClose: false,
                         btn: ['保存', '取消'],
                         yes: function (index, layero) {
-                            window.dialogResult = false;
-
-                            // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframeWin = window[layero.find('iframe')[0]['name']];
-                            var submitBtn = iframeWin && iframeWin.document
-                                ? iframeWin.document.getElementById('userFormSubmit')
-                                : null;
-
-                            if (submitBtn) {
-                                submitBtn.click();
-                            } else {
-                                layer.msg('表单尚未加载完成，请稍后重试', { offset: '15px', icon: 2 });
-                            }
-                        },
-                        end: function () {
-                            if (window.dialogResult === true) {
-                                window.dialogResult = false;
-
-                                tableIns.reload();
+                            var iframeWin = layero.find('iframe')[0].contentWindow;
+                            if (iframeWin && iframeWin.document) {
+                                var submitBtn = iframeWin.document.getElementById('userFormSubmit');
+                                if (submitBtn) {
+                                    submitBtn.click();
+                                }
                             }
                         }
                     });
@@ -265,7 +216,7 @@
                 detail: function (row) {
                     layer.open({
                         type: 2,
-                        title: '用户详情 - ' + escapeHtml(row.userName),
+                        title: '用户详情 - ' + row.userName,
                         content: urls.detail + '?id=' + encodeURIComponent(row.id),
                         area: ['620px', '540px'],
                         shadeClose: true,
@@ -280,126 +231,98 @@
                     layer.open({
                         id: 'usersResetPasswordLayer',
                         type: 2,
-                        title: '重置密码 - ' + escapeHtml(row.userName),
+                        title: '重置密码 - ' + row.userName,
                         content: urls.resetPassword + '?id=' + encodeURIComponent(row.id),
                         area: ['480px', '320px'],
                         shadeClose: false,
                         btn: ['保存', '取消'],
                         yes: function (index, layero) {
-                            window.dialogResult = false;
-
-                            // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframeWin = window[layero.find('iframe')[0]['name']];
-                            var submitBtn = iframeWin && iframeWin.document
-                                ? iframeWin.document.getElementById('resetPasswordFormSubmit')
-                                : null;
-
-                            if (submitBtn) {
-                                submitBtn.click();
-                            } else {
-                                layer.msg('表单尚未加载完成，请稍后重试', { offset: '15px', icon: 2 });
-                            }
-                        },
-                        end: function () {
-                            if (window.dialogResult === true) {
-                                window.dialogResult = false;
-
-                                tableIns.reload();
+                            var iframeWin = layero.find('iframe')[0].contentWindow;
+                            if (iframeWin && iframeWin.document) {
+                                var submitBtn = iframeWin.document.getElementById('resetPasswordFormSubmit');
+                                if (submitBtn) {
+                                    submitBtn.click();
+                                }
                             }
                         }
                     });
                 },
 
                 permission: function (row) {
-                    // ABP 的用户权限提供程序（UserPermissionValueProvider）以「用户 Id」为 providerKey，
-                    // 用用户名会写到一条运行期永远匹配不到的授权上
+                    // 权限 providerKey 使用用户 Id
                     layer.open({
                         id: 'usersPermissionLayer',
                         type: 2,
-                        title: '用户权限 - ' + escapeHtml(row.userName),
+                        title: '用户权限 - ' + row.userName,
                         content: urls.permission + '?providerName=U&providerKey=' + encodeURIComponent(row.id)
                             + '&displayName=' + encodeURIComponent(row.userName),
                         area: ['780px', '620px'],
                         shadeClose: false,
                         btn: ['保存', '取消'],
                         yes: function (index, layero) {
-                            window.dialogResult = false;
-
-                            // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframeWin = window[layero.find('iframe')[0]['name']];
-                            var submitBtn = iframeWin && iframeWin.document
-                                ? iframeWin.document.getElementById('permissionFormSubmit')
-                                : null;
-
-                            if (submitBtn) {
-                                submitBtn.click();
-                            } else {
-                                layer.msg('表单尚未加载完成，请稍后重试', { offset: '15px', icon: 2 });
-                            }
-                        },
-                        end: function () {
-                            if (window.dialogResult === true) {
-                                window.dialogResult = false;
-
-                                tableIns.reload();
+                            var iframeWin = layero.find('iframe')[0].contentWindow;
+                            if (iframeWin && iframeWin.document) {
+                                var submitBtn = iframeWin.document.getElementById('permissionFormSubmit');
+                                if (submitBtn) {
+                                    submitBtn.click();
+                                }
                             }
                         }
                     });
                 },
 
                 delete: function (row) {
-                    layer.confirm('确定删除用户「' + escapeHtml(row.userName) + '」吗？该操作不可恢复。', { icon: 3, title: '提示' }, function (index) {
-                        layer.close(index);
-                        var loading = layer.load(2, { shade: 0.1 });
-
-                        admin.req({
-                            url: urls.del,
-                            type: 'POST',
-                            data: { id: row.id },
-                            traditional: true,
-                            done: function (res) {
-                                layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
-                                    tableIns.reload();
-                                });
-                            },
-                            complete: function () {
-                                layer.close(loading);
-                            }
+                    layer.confirm('确定删除用户「' + row.userName + '」吗？该操作不可恢复。',
+                        { icon: 3, title: '提示' },
+                        function (index) {
+                            layer.close(index);
+                            var loading = layer.load(2, { shade: 0.1 });
+                            admin.req({
+                                url: urls.del,
+                                type: 'POST',
+                                data: { id: row.id },
+                                traditional: true,
+                                done: function (res) {
+                                    layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                                        tableIns.reload();
+                                    });
+                                },
+                                complete: function () {
+                                    layer.close(loading);
+                                }
+                            });
                         });
-                    });
                 },
 
-                // 批量删除：勾选行由表格自身的 checkbox 维护，主键以数组提交（ids=a&ids=b）；
-                // 勾选里含当前登录帐号时由服务端整批拒绝，这里不做本地过滤
+                // 批量删除
                 batchDelete: function () {
                     var rows = table.checkStatus('userTable').data;
-
                     if (rows.length === 0) {
                         layer.msg('请先勾选要删除的用户', { offset: '15px', icon: 0 });
                         return;
                     }
-
-                    layer.confirm('确定删除选中的 ' + rows.length + ' 个用户吗？该操作不可恢复。', { icon: 3, title: '提示' }, function (index) {
-                        layer.close(index);
-                        var loading = layer.load(2, { shade: 0.1 });
-
-                        admin.req({
-                            url: urls.batchDelete,
-                            type: 'POST',
-                            data: {
-                                ids: rows.map(function (row) { return row.id; })
-                            },
-                            traditional: true,
-                            done: function (res) {
-                                layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
-                                    tableIns.reload();
-                                });
-                            },
-                            complete: function () {
-                                layer.close(loading);
-                            }
+                    var ids = rows.map(function (row) { return row.id; });
+                    layer.confirm('确定删除选中的 ' + rows.length + ' 个用户吗？该操作不可恢复。',
+                        { icon: 3, title: '提示' },
+                        function (index) {
+                            layer.close(index);
+                            var loading = layer.load(2, { shade: 0.1 });
+                            admin.req({
+                                url: urls.batchDelete,
+                                type: 'POST',
+                                // 数组序列化
+                                traditional: true,
+                                data: { ids: ids },
+                                done: function (res) {
+                                    layer.msg(res.msg || '批量删除成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                                        tableIns.reload();
+                                    });
+                                },
+                                complete: function () {
+                                    layer.close(loading);
+                                }
+                            });
                         });
-                    });
                 },
 
                 reset: function () {
@@ -410,7 +333,6 @@
 
             $(document).on('click', '[data-type]', function () {
                 var type = $(this).data('type');
-
                 return active[type] ? active[type].call(this) : '';
             });
 
@@ -419,5 +341,4 @@
             });
         });
     </script>
-</body>
-</html>
+}

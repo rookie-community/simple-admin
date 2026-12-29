@@ -4,7 +4,7 @@
     Layout = "_AdminFormLayout";
 }
 
-@* 弹层的「保存 / 取消」按钮及其事件由父页面（列表页）配置 *@
+@* 保存 / 取消按钮由父页面配置 *@
 <form id="claimTypeForm" class="layui-form" method="post"
       action="@Url.Action("Create", "ClaimTypes", new { area = "Admin" })">
 
@@ -80,7 +80,7 @@
         </div>
     </div>
 
-    @* 隐藏提交按钮：父页面点「保存」时触发，先跑本页校验再抛出 submit 事件 *@
+    @* 隐藏提交按钮：父页面触发 *@
     <div class="layui-form-item layui-hide">
         <button type="button" class="layui-btn" lay-submit lay-filter="claimTypeFormSubmit" id="claimTypeFormSubmit">提交</button>
     </div>
@@ -88,7 +88,7 @@
 
 @section Scripts {
     <script>
-        // 校验与 AJAX 提交都在本页完成，弹层的「保存 / 取消」按钮由父页面（列表页）配置
+        // 校验与提交都在本页完成
         layui.config({
             base: '/lib/layui-admin/'
         }).use(['index', 'form', 'layer'], function () {
@@ -97,7 +97,7 @@
             var layer = layui.layer;
             var admin = layui.admin;
 
-            // 规则与服务端输入模型（ClaimTypeSaveInput）保持一致
+            // 规则与 ClaimTypeSaveInput 一致
             form.verify({
                 claimTypeName: function (value) {
                     if (value.length > 256) {
@@ -109,7 +109,7 @@
                 }
             });
 
-            // 父页面点「保存」时触发表单内隐藏的提交按钮，校验与 AJAX 提交都在本页完成
+            // 父页面触发隐藏提交按钮
             form.on('submit(claimTypeFormSubmit)', function () {
                 var loading = layer.load(2, { shade: 0.1 });
 
@@ -119,8 +119,10 @@
                     data: $('#claimTypeForm').serialize(),
                     done: function (res) {
                         layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
-                            // 标记操作成功，由父页面在弹层关闭时刷新表格
-                            parent.dialogResult = true;
+                            // 通知父页面保存成功
+                            if (parent.dialogEvents && parent.dialogEvents.onClaimTypeSaved) {
+                                parent.dialogEvents.onClaimTypeSaved();
+                            }
 
                             var parentLayer = parent.layer;
                             var index = parentLayer.getFrameIndex(window.name);

@@ -4,13 +4,11 @@
     Layout = "_AdminFormLayout";
 
     var displayName = $"{(Model.Name ?? string.Empty)} {Model.Surname ?? string.Empty}".Trim();
-    var area = new { area = "Admin" };
     var security = Model.Security;
     var assignedUnitIds = security.OrganizationUnits.Select(x => x.Id).ToHashSet();
     var canUpdate = Model.CanUpdate;
 }
-@* 详情弹层：由列表页以 layer.open({ type: 2 }) 打开，按钮条只有一个「关闭」。
-   基础信息 + 安全设置（解锁/重置两步验证/声明/外部登录/会话/组织单元）+ 安全日志 *@
+@* 用户详情弹层，由列表页打开 *@
 <div class="layui-tab layui-tab-brief" style="margin:10px 15px 0 15px;" lay-filter="userDetailTab">
     <ul class="layui-tab-title">
         <li class="layui-this">基础信息</li>
@@ -320,58 +318,32 @@
         layui.config({
             base: '/lib/layui-admin/'
         }).use(['index', 'table', 'element', 'layer'], function () {
+            var $ = layui.$;
             var table = layui.table;
             var element = layui.element;
             var layer = layui.layer;
-            var $ = layui.jquery;
+            var admin = layui.admin;
+
+            var area = 'Admin';
             var rendered = false;
             var userId = '@Model.Id';
 
-            function escapeHtml(value) {
-                return String(value === null || value === undefined ? '' : value)
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/'/g, '&#39;');
-            }
-
-            function pad(value) {
-                return value < 10 ? '0' + value : '' + value;
-            }
-
-            function formatDateTime(value) {
-                var date = new Date(value);
-                if (!value || isNaN(date.getTime())) {
-                    return '—';
-                }
-
-                return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
-                    + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds());
-            }
-
-            // 统一 POST（LayuiResult）并刷新当前 iframe 页
+            // 统一 POST 并刷新 iframe
             function post(url, data, confirmText) {
                 function doPost() {
                     var loading = layer.load(2, { shade: 0.1 });
-                    $.ajax({
+                    admin.req({
                         url: url,
                         type: 'POST',
                         data: data || {},
-                        dataType: 'json',
-                        success: function (res) {
-                            layer.close(loading);
-                            if (res && res.code === 0) {
-                                layer.msg(res.msg || '操作成功', { icon: 1, time: 900 }, function () {
-                                    location.reload();
-                                });
-                            } else {
-                                layer.msg((res && res.msg) || '操作失败', { icon: 2 });
-                            }
+                        traditional: true,
+                        done: function (res) {
+                            layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                                location.reload();
+                            });
                         },
-                        error: function () {
+                        complete: function () {
                             layer.close(loading);
-                            layer.msg('网络异常，请稍后重试', { icon: 2 });
                         }
                     });
                 }
@@ -389,19 +361,19 @@
             // 解除锁定
             $('#btnUnlock').on('click', function () {
                 if ($(this).prop('disabled')) { return; }
-                post('@Url.Action("Unlock", "Users", area)', { userId: userId }, '确定解除该用户的登录锁定？');
+                post('/' + area + '/Users/Unlock', { userId: userId }, '确定解除该用户的登录锁定？');
             });
 
             // 重置两步验证
             $('#btnResetTwoFactor').on('click', function () {
-                post('@Url.Action("ResetTwoFactor", "Users", area)', { userId: userId }, '确定重置该用户的两步验证？将作废其认证器密钥与恢复码。');
+                post('/' + area + '/Users/ResetTwoFactor', { userId: userId }, '确定重置该用户的两步验证？将作废其认证器密钥与恢复码。');
             });
 
             // 解绑外部登录
             $(document).on('click', '.js-remove-login', function () {
                 var provider = $(this).data('provider');
                 var key = $(this).data('key');
-                post('@Url.Action("RemoveLogin", "Users", area)', {
+                post('/' + area + '/Users/RemoveLogin', {
                     UserId: userId,
                     LoginProvider: provider,
                     ProviderKey: key
@@ -432,7 +404,7 @@
                     }
                 });
 
-                post('@Url.Action("SaveClaims", "Users", area)', {
+                post('/' + area + '/Users/SaveClaims', {
                     UserId: userId,
                     ClaimsJson: JSON.stringify(claims)
                 }, '确定保存用户声明？将整体覆盖原有自定义声明。');
@@ -440,14 +412,14 @@
 
             // 会话：注销单个 / 全部
             $(document).on('click', '.js-revoke-session', function () {
-                post('@Url.Action("RevokeSession", "Users", area)', {
+                post('/' + area + '/Users/RevokeSession', {
                     UserId: userId,
                     SessionId: $(this).data('session')
                 }, '确定注销该会话？');
             });
 
             $('#btnRevokeAllSessions').on('click', function () {
-                post('@Url.Action("RevokeAllSessions", "Users", area)', { userId: userId }, '确定注销该用户的全部会话？');
+                post('/' + area + '/Users/RevokeAllSessions', { userId: userId }, '确定注销该用户的全部会话？');
             });
 
             // 组织单元
@@ -456,13 +428,13 @@
                 $('#ouList .js-ou:checked').each(function () {
                     ids.push($(this).val());
                 });
-                post('@Url.Action("SaveOrganizationUnits", "Users", area)', {
+                post('/' + area + '/Users/SaveOrganizationUnits', {
                     UserId: userId,
                     Ids: ids.join(',')
                 }, '确定保存组织单元归属？');
             });
 
-            // 安全日志表按需渲染：首次切到该 Tab 时再加载
+            // 安全日志按需渲染：首次切 Tab 时加载
             element.on('tab(userDetailTab)', function (data) {
                 if (data.index !== 2 || rendered) {
                     return;
@@ -472,12 +444,12 @@
                 table.render({
                     elem: '#userSecLogTable',
                     id: 'userSecLogTable',
-                    url: '@Url.Action("GetList", "SecurityLogs", new { area = "Admin" })',
+                    url: '/' + area + '/SecurityLogs/GetList',
                     where: { userName: '@Model.UserName' },
                     method: 'get',
-                    // layui 只在配置了 toolbar 时渲染头部工具栏容器；true 表示左侧不放按钮，右侧显示默认图标
+                    // 需配置 toolbar 才渲染头部工具栏
                     toolbar: true,
-                    // 右侧工具栏：筛选列 / 导出 / 打印 三个默认图标
+                    // 工具栏：默认图标
                     defaultToolbar: ['filter', 'exports', 'print'],
                     height: 320,
                     page: true,
@@ -485,11 +457,12 @@
                     cellMinWidth: 80,
                     text: { none: '该用户暂无安全日志' },
                     cols: [[
-                        { field: 'creationTime', title: '时间', width: 165, templet: function (d) { return formatDateTime(d.creationTime); } },
-                        { field: 'identity', title: '标识', width: 100, templet: function (d) { return escapeHtml(d.identity) || '—'; } },
-                        { field: 'action', title: '动作', width: 120, templet: function (d) { return escapeHtml(d.action) || '—'; } },
-                        { field: 'clientIpAddress', title: 'IP 地址', width: 130, templet: function (d) { return escapeHtml(d.clientIpAddress) || '—'; } },
-                        { field: 'correlationId', title: '关联 Id', minWidth: 160, templet: function (d) { return escapeHtml(d.correlationId) || '—'; } }
+                        { field: 'id', title: 'ID', minWidth: 300, hide: true },
+                        { field: 'creationTime', title: '时间', minWidth: 200 },
+                        { field: 'identity', title: '标识', width: 100 },
+                        { field: 'action', title: '动作', width: 120 },
+                        { field: 'clientIpAddress', title: 'IP 地址', width: 130 },
+                        { field: 'correlationId', title: '关联 Id', minWidth: 160 }
                     ]]
                 });
             });

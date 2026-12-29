@@ -1,163 +1,180 @@
-@model Admin.Web.Models.OrganizationUnitIndexViewModel
+@inject IPermissionChecker PermissionChecker
 @{
     ViewData["Title"] = "组织架构";
-    Layout = null;
 
-    var area = new { area = "Admin" };
-    var canCreate = Model.CanCreate;
-    var canUpdate = Model.CanUpdate;
-    var canDelete = Model.CanDelete;
-    var canManageMembers = Model.CanManageMembers;
+    // 按钮权限
+    var permissions = new
+    {
+        Create = await PermissionChecker.IsGrantedAsync(AdminPermissions.OrganizationUnitActions.Create),
+        Update = await PermissionChecker.IsGrantedAsync(AdminPermissions.OrganizationUnitActions.Update),
+        Delete = await PermissionChecker.IsGrantedAsync(AdminPermissions.OrganizationUnitActions.Delete),
+        ManageMembers = await PermissionChecker.IsGrantedAsync(AdminPermissions.OrganizationUnitActions.ManageMembers)
+    };
 }
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="utf-8" />
-    <meta name="renderer" content="webkit" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>组织架构 - ADMIN-UI-PRO</title>
-    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/layui-logo.jpg" />
-    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
-    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
-    <link rel="stylesheet" href="~/css/site.css" />
-</head>
-<body class="layui-fluid">
 
-    <div class="admin-split">
-        @* 左栏：机构树。工具栏作用在树上当前选中的节点 *@
-        <div class="admin-split-left">
-            <div class="layui-card">
-                <div class="layui-card-header layuiadmin-card-header-auto">
-                    <div class="layui-form">
-                        <div class="layui-form-item">
-                            <div class="layui-inline" style="margin-right: 6px;">
-                                <input type="text" id="orgFilter" class="layui-input" autocomplete="off"
-                                       lay-affix="clear" placeholder="机构名称" style="width: 130px;" />
-                            </div>
-                            <div class="layui-inline" style="margin-right: 0;">
-                                <button type="button" class="layui-btn layui-btn-sm" data-org="search" title="搜索">
-                                    <i class="layui-icon layui-icon-search"></i>
-                                </button>
-                            </div>
+<div class="admin-split">
+    @* 左栏：机构树 *@
+    <div class="admin-split-left">
+        <div class="layui-card">
+            <div class="layui-card-header layuiadmin-card-header-auto">
+                <div class="layui-form">
+                    <div class="layui-form-item">
+                        <div class="layui-inline" style="margin-right: 6px;">
+                            <input type="text" id="orgFilter" class="layui-input" autocomplete="off"
+                                   lay-affix="clear" placeholder="机构名称" style="width: 130px;" />
+                        </div>
+                        <div class="layui-inline" style="margin-right: 0;">
+                            <button type="button" class="layui-btn layui-btn-sm" data-org="search" title="搜索">
+                                <i class="layui-icon layui-icon-search"></i>
+                            </button>
                         </div>
                     </div>
                 </div>
-                <div class="layui-card-body">
-                    @* 操作按钮作用在树上当前选中的节点，放在检索条与机构树之间 *@
-                    <div class="admin-org-toolbar">
-                        @if (canCreate)
-                        {
-                            <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" data-org="add" title="新增机构">
-                                <i class="layui-icon layui-icon-add-1"></i>
-                            </button>
-                        }
-                        @if (canUpdate)
-                        {
-                            <button type="button" class="layui-btn layui-btn-sm layui-btn-warm" data-org="edit" title="编辑选中机构">
-                                <i class="layui-icon layui-icon-edit"></i>
-                            </button>
-                        }
-                        @if (canDelete)
-                        {
-                            <button type="button" class="layui-btn layui-btn-sm layui-btn-danger" data-org="delete" title="删除选中机构">
-                                <i class="layui-icon layui-icon-delete"></i>
-                            </button>
-                        }
-                    </div>
-                    <div id="orgTree" class="admin-org-tree"></div>
+            </div>
+            <div class="layui-card-body">
+                @* 操作按钮作用在选中节点 *@
+                <div class="admin-org-toolbar">
+                    @if (permissions.Create)
+                    {
+                        <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" data-org="add" title="新增机构">
+                            <i class="layui-icon layui-icon-add-1"></i>
+                        </button>
+                    }
+                    @if (permissions.Update)
+                    {
+                        <button type="button" class="layui-btn layui-btn-sm layui-btn-warm" data-org="edit" title="编辑选中机构">
+                            <i class="layui-icon layui-icon-edit"></i>
+                        </button>
+                    }
+                    @if (permissions.Delete)
+                    {
+                        <button type="button" class="layui-btn layui-btn-sm layui-btn-danger" data-org="delete" title="删除选中机构">
+                            <i class="layui-icon layui-icon-delete"></i>
+                        </button>
+                    }
                 </div>
+                <div id="orgTree" class="admin-org-tree"></div>
             </div>
         </div>
+    </div>
 
-        @* 右栏：所选机构下的成员 / 角色。检索条、小标题与表格都收在各自的 Tab 内，
-           两个 Tab 互不共用；切换时才渲染，避免隐藏容器里算错列宽 *@
-        <div class="admin-split-right">
-            <div class="layui-card">
-                <div class="layui-card-body">
-                    <div class="layui-tab layui-tab-brief admin-detail-tab" lay-filter="orgTab">
-                        <ul class="layui-tab-title">
-                            <li class="layui-this">成员</li>
-                            <li>角色</li>
-                        </ul>
-                        <div class="layui-tab-content">
+    @* 右栏：成员 / 角色，切换时再渲染 *@
+    <div class="admin-split-right">
+        <div class="layui-card">
+            <div class="layui-card-body">
+                <div class="layui-tab layui-tab-brief admin-detail-tab" lay-filter="orgTab">
+                    <ul class="layui-tab-title">
+                        <li class="layui-this">成员</li>
+                        <li>角色</li>
+                    </ul>
+                    <div class="layui-tab-content">
 
-                            <div class="layui-tab-item layui-show">
-                                @* 检索条：只过滤本 Tab 的表格 *@
-                                <div class="layui-form admin-detail-search">
-                                    <div class="layui-form-item">
-                                        <div class="layui-inline">
-                                            <label class="layui-form-label">关键字</label>
-                                            <div class="layui-input-inline">
-                                                <input type="text" id="orgUserFilter" class="layui-input" autocomplete="off"
-                                                       lay-affix="clear" placeholder="用户名 / 姓名 / 邮箱" />
-                                            </div>
-                                        </div>
-                                        <div class="layui-inline">
-                                            <button type="button" class="layui-btn layui-btn-sm" data-right="search">
-                                                <i class="layui-icon layui-icon-search"></i> 搜索
-                                            </button>
-                                            <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" data-right="reset">
-                                                <i class="layui-icon layui-icon-refresh"></i> 重置
-                                            </button>
+                        <div class="layui-tab-item layui-show">
+                            @* 检索条 *@
+                            <div class="layui-form admin-detail-search">
+                                <div class="layui-form-item">
+                                    <div class="layui-inline">
+                                        <label class="layui-form-label">关键字</label>
+                                        <div class="layui-input-inline">
+                                            <input type="text" id="orgUserFilter" class="layui-input" autocomplete="off"
+                                                   lay-affix="clear" placeholder="用户名 / 姓名 / 邮箱" />
                                         </div>
                                     </div>
-                                </div>
-
-                                <div class="admin-detail-summary" id="orgUserSummary">请先在左侧选择机构</div>
-                                <table id="orgUserTable" lay-filter="orgUserTable"></table>
-                            </div>
-
-                            <div class="layui-tab-item">
-                                @* 检索条：只过滤本 Tab 的表格 *@
-                                <div class="layui-form admin-detail-search">
-                                    <div class="layui-form-item">
-                                        <div class="layui-inline">
-                                            <label class="layui-form-label">关键字</label>
-                                            <div class="layui-input-inline">
-                                                <input type="text" id="orgRoleFilter" class="layui-input" autocomplete="off"
-                                                       lay-affix="clear" placeholder="角色名称" />
-                                            </div>
-                                        </div>
-                                        <div class="layui-inline">
-                                            <button type="button" class="layui-btn layui-btn-sm" data-right="search">
-                                                <i class="layui-icon layui-icon-search"></i> 搜索
-                                            </button>
-                                            <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" data-right="reset">
-                                                <i class="layui-icon layui-icon-refresh"></i> 重置
-                                            </button>
-                                        </div>
+                                    <div class="layui-inline">
+                                        <button type="button" class="layui-btn layui-btn-sm" data-right="search">
+                                            <i class="layui-icon layui-icon-search"></i> 搜索
+                                        </button>
+                                        <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" data-right="reset">
+                                            <i class="layui-icon layui-icon-refresh"></i> 重置
+                                        </button>
                                     </div>
                                 </div>
-
-                                <div class="admin-detail-summary" id="orgRoleSummary">请先在左侧选择机构</div>
-                                <table id="orgRoleTable" lay-filter="orgRoleTable"></table>
                             </div>
+
+                            <div class="admin-detail-summary" id="orgUserSummary">请先在左侧选择机构</div>
+                            <table id="orgUserTable" lay-filter="orgUserTable"></table>
+                        </div>
+
+                        <div class="layui-tab-item">
+                            @* 检索条 *@
+                            <div class="layui-form admin-detail-search">
+                                <div class="layui-form-item">
+                                    <div class="layui-inline">
+                                        <label class="layui-form-label">关键字</label>
+                                        <div class="layui-input-inline">
+                                            <input type="text" id="orgRoleFilter" class="layui-input" autocomplete="off"
+                                                   lay-affix="clear" placeholder="角色名称" />
+                                        </div>
+                                    </div>
+                                    <div class="layui-inline">
+                                        <button type="button" class="layui-btn layui-btn-sm" data-right="search">
+                                            <i class="layui-icon layui-icon-search"></i> 搜索
+                                        </button>
+                                        <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" data-right="reset">
+                                            <i class="layui-icon layui-icon-refresh"></i> 重置
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="admin-detail-summary" id="orgRoleSummary">请先在左侧选择机构</div>
+                            <table id="orgRoleTable" lay-filter="orgRoleTable"></table>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
+</div>
 
-    @* 两张表共用同一个工具条模板，data-right 由事件委托统一处理 *@
-    <script type="text/html" id="orgTableToolbar">
-        <div class="layui-btn-container">
-            @if (canManageMembers)
-            {
-                <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" data-right="add">
-                    <i class="layui-icon layui-icon-add-1"></i> 添加
-                </button>
-                <button type="button" class="layui-btn layui-btn-sm layui-btn-danger" data-right="remove">
-                    <i class="layui-icon layui-icon-delete"></i> 移除
-                </button>
-            }
-        </div>
-    </script>
+@* 两张表共用工具条模板 *@
+<script type="text/html" id="orgTableToolbar">
+    <div class="layui-btn-container">
+        @if (permissions.ManageMembers)
+        {
+            <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" data-right="add">
+                <i class="layui-icon layui-icon-add-1"></i> 添加
+            </button>
+            <button type="button" class="layui-btn layui-btn-sm layui-btn-danger" data-right="remove">
+                <i class="layui-icon layui-icon-delete"></i> 移除
+            </button>
+        }
+    </div>
+</script>
 
-    <script src="~/lib/layui-admin/layui/layui.js"></script>
+@* 单元格模板（laytpl） *@
+<script type="text/html" id="orgUserFullNameTpl">
+    {{# if (d.name || d.surname) { }}
+        {{ (d.name || '') + (d.surname ? ' ' + d.surname : '') }}
+    {{# } else { }}
+        <span class="layui-word-aux">—</span>
+    {{# } }}
+</script>
+<script type="text/html" id="orgUserStatusTpl">
+    {{# if (d.isActive) { }}
+        <span class="layui-badge layui-bg-green">已启用</span>
+    {{# } else { }}
+        <span class="layui-badge layui-bg-gray">已停用</span>
+    {{# } }}
+</script>
+<script type="text/html" id="orgRoleTypeTpl">
+    {{# if (d.isStatic) { }}
+        <span class="layui-badge layui-bg-orange">内置</span>
+    {{# } else { }}
+        <span class="layui-badge layui-bg-cyan">自定义</span>
+    {{# } }}
+</script>
+<script type="text/html" id="orgRoleDefaultTpl">
+    {{# if (d.isDefault) { }}
+        <span class="layui-badge layui-bg-green">是</span>
+    {{# } else { }}
+        <span class="layui-badge layui-bg-gray">否</span>
+    {{# } }}
+</script>
+
+@section Scripts {
     <script>
-        // form 模块负责渲染检索框的 lay-affix 清空图标，不能省
+        // 需加载 form 模块渲染清空图标
         layui.config({
             base: '/lib/layui-admin/'
         }).use(['index', 'tree', 'table', 'form', 'layer', 'element'], function () {
@@ -168,28 +185,21 @@
             var admin = layui.admin;
             var element = layui.element;
 
-            function escapeHtml(value) {
-                return String(value === null || value === undefined ? '' : value)
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/'/g, '&#39;');
-            }
+            var area = 'Admin';
 
             var urls = {
-                tree: '@Url.Action("GetTree", "OrganizationUnits", area)',
-                members: '@Url.Action("GetMembers", "OrganizationUnits", area)',
-                roles: '@Url.Action("GetRoles", "OrganizationUnits", area)',
-                create: '@Url.Action("Create", "OrganizationUnits", area)',
-                edit: '@Url.Action("Edit", "OrganizationUnits", area)',
-                del: '@Url.Action("Delete", "OrganizationUnits", area)',
-                picker: '@Url.Action("Picker", "OrganizationUnits", area)',
-                addMembers: '@Url.Action("AddMembers", "OrganizationUnits", area)',
-                removeMembers: '@Url.Action("RemoveMembers", "OrganizationUnits", area)'
+                tree: '/' + area + '/OrganizationUnits/GetTree',
+                members: '/' + area + '/OrganizationUnits/GetMembers',
+                roles: '/' + area + '/OrganizationUnits/GetRoles',
+                create: '/' + area + '/OrganizationUnits/Create',
+                edit: '/' + area + '/OrganizationUnits/Edit',
+                del: '/' + area + '/OrganizationUnits/Delete',
+                picker: '/' + area + '/OrganizationUnits/Picker',
+                addMembers: '/' + area + '/OrganizationUnits/AddMembers',
+                removeMembers: '/' + area + '/OrganizationUnits/RemoveMembers'
             };
 
-            // 当前选中的机构节点，以及右侧当前 Tab（users / roles）
+            // 当前选中机构与当前 Tab
             var currentOrg = null;
             var mode = 'users';
 
@@ -201,7 +211,7 @@
                 return mode === 'roles' ? 'orgRoleTable' : 'orgUserTable';
             }
 
-            // 两个 Tab 各有一套检索条与小标题，统一按当前 Tab 取
+            // 按当前 Tab 取检索条
             function currentFilterInput() {
                 return $(mode === 'roles' ? '#orgRoleFilter' : '#orgUserFilter');
             }
@@ -219,12 +229,12 @@
                 }
 
                 target.html(
-                    '机构：<strong>' + escapeHtml(currentOrg.title) + '</strong>'
+                    '机构：<strong>' + currentOrg.title + '</strong>'
                     + ' ｜ ' + modeTitle() + '：共 ' + (total || 0) + ' 条'
                 );
             }
 
-            /* ------------------------------ 左栏：机构树 ------------------------------ */
+            /* 左栏：机构树 */
 
             function selectOrg(node) {
                 currentOrg = node;
@@ -254,7 +264,7 @@
                         });
 
                         if (keepSelection && currentOrg) {
-                            // 重建后原来的节点对象已失效，按 id 在新树里找回，避免右侧显示空数据
+                            // 重建后按 id 找回节点
                             var found = findNode(nodes, currentOrg.id);
 
                             if (found) {
@@ -263,14 +273,14 @@
                         }
 
                         if (!currentOrg && nodes.length > 0) {
-                            // 首次进入默认选中第一个根机构，省去一次手工点击
+                            // 默认选中第一个根机构
                             currentOrg = nodes[0];
                         }
 
                         if (currentOrg) {
                             renderTable();
                         } else {
-                            // 树上没有节点（或搜索无结果）时，右侧回到初始提示
+                            // 无节点时恢复初始提示
                             updateSummary(0);
                         }
                     },
@@ -296,45 +306,24 @@
                 return null;
             }
 
-            /* ------------------------------ 右栏：成员 / 角色表 ------------------------------ */
+            /* 右栏：成员 / 角色表 */
 
             var userCols = [[
                 { type: 'checkbox', fixed: 'left' },
-                { field: 'userName', title: '用户名', minWidth: 150, templet: function (d) { return escapeHtml(d.userName); } },
-                {
-                    field: 'name', title: '姓名', minWidth: 130, templet: function (d) {
-                        var name = ((d.name || '') + ' ' + (d.surname || '')).trim();
-                        return name ? escapeHtml(name) : '<span class="layui-word-aux">—</span>';
-                    }
-                },
-                { field: 'email', title: '邮箱', minWidth: 180, templet: function (d) { return escapeHtml(d.email) || '<span class="layui-word-aux">—</span>'; } },
-                { field: 'phoneNumber', title: '电话', minWidth: 130, templet: function (d) { return escapeHtml(d.phoneNumber) || '<span class="layui-word-aux">—</span>'; } },
-                {
-                    field: 'isActive', title: '状态', width: 100, align: 'center', templet: function (d) {
-                        return d.isActive
-                            ? '<span class="layui-badge layui-bg-green">已启用</span>'
-                            : '<span class="layui-badge layui-bg-gray">已停用</span>';
-                    }
-                }
+                { field: 'id', title: 'ID', minWidth: 300, hide: true },
+                { field: 'userName', title: '用户名', minWidth: 150 },
+                { field: 'name', title: '姓名', minWidth: 130, templet: '#orgUserFullNameTpl' },
+                { field: 'email', title: '邮箱', minWidth: 180 },
+                { field: 'phoneNumber', title: '电话', minWidth: 130 },
+                { field: 'isActive', title: '状态', width: 100, align: 'center', templet: '#orgUserStatusTpl' }
             ]];
 
             var roleCols = [[
                 { type: 'checkbox', fixed: 'left' },
-                { field: 'name', title: '角色名称', minWidth: 180, templet: function (d) { return escapeHtml(d.name); } },
-                {
-                    field: 'isStatic', title: '类型', width: 110, align: 'center', templet: function (d) {
-                        return d.isStatic
-                            ? '<span class="layui-badge layui-bg-orange">内置</span>'
-                            : '<span class="layui-badge layui-bg-cyan">自定义</span>';
-                    }
-                },
-                {
-                    field: 'isDefault', title: '默认角色', width: 110, align: 'center', templet: function (d) {
-                        return d.isDefault
-                            ? '<span class="layui-badge layui-bg-green">是</span>'
-                            : '<span class="layui-badge layui-bg-gray">否</span>';
-                    }
-                }
+                { field: 'id', title: 'ID', minWidth: 300, hide: true },
+                { field: 'name', title: '角色名称', minWidth: 180 },
+                { field: 'isStatic', title: '类型', width: 110, align: 'center', templet: '#orgRoleTypeTpl' },
+                { field: 'isDefault', title: '默认角色', width: 110, align: 'center', templet: '#orgRoleDefaultTpl' }
             ]];
 
             function renderTable() {
@@ -356,7 +345,7 @@
                         filter: currentFilterInput().val()
                     },
                     toolbar: '#orgTableToolbar',
-                    // 右侧工具栏：筛选列 / 导出 / 打印 三个默认图标
+                    // 工具栏：默认图标
                     defaultToolbar: ['filter', 'exports', 'print'],
                     page: true,
                     limit: 10,
@@ -372,9 +361,9 @@
                 updateSummary(0);
             }
 
-            /* ------------------------------ 交互 ------------------------------ */
+            /* 交互 */
 
-            // Tab 切换即切换右侧的数据范围；目标表此前若未渲染过，这里首次渲染
+            // Tab 切换时首次渲染目标表
             element.on('tab(orgTab)', function (data) {
                 mode = data.index === 1 ? 'roles' : 'users';
 
@@ -383,44 +372,42 @@
                 }
             });
 
+            // 子页面保存成功回调
+            window.dialogEvents = {
+                onOrganizationUnitSaved: function () {
+                    currentOrg = null;
+                    loadTree(false);
+                },
+                onOrganizationUnitMemberSaved: function () {
+                    renderTable();
+                }
+            };
+
+            // 点击保存触发子页面提交
             var orgActions = {
                 search: function () {
                     loadTree(true);
                 },
 
                 add: function () {
-                    // 以当前选中节点作为新机构的默认上级
+                    // 以当前选中节点为默认上级
                     var url = urls.create + (currentOrg ? '?parentId=' + encodeURIComponent(currentOrg.id) : '');
 
                     layer.open({
                         id: 'organizationUnitCreateLayer',
                         type: 2,
-                        title: currentOrg ? '在「' + escapeHtml(currentOrg.title) + '」下新增机构' : '新增顶级机构',
+                        title: currentOrg ? '在「' + currentOrg.title + '」下新增机构' : '新增顶级机构',
                         content: url,
                         area: ['520px', '420px'],
                         shadeClose: false,
                         btn: ['保存', '取消'],
                         yes: function (index, layero) {
-                            window.dialogResult = false;
-
-                            // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframeWin = window[layero.find('iframe')[0]['name']];
-                            var submitBtn = iframeWin && iframeWin.document
-                                ? iframeWin.document.getElementById('organizationUnitFormSubmit')
-                                : null;
-
-                            if (submitBtn) {
-                                submitBtn.click();
-                            } else {
-                                layer.msg('表单尚未加载完成，请稍后重试', { offset: '15px', icon: 2 });
-                            }
-                        },
-                        end: function () {
-                            if (window.dialogResult === true) {
-                                window.dialogResult = false;
-
-                                currentOrg = null;
-                                loadTree(false);
+                            var iframeWin = layero.find('iframe')[0].contentWindow;
+                            if (iframeWin && iframeWin.document) {
+                                var submitBtn = iframeWin.document.getElementById('organizationUnitFormSubmit');
+                                if (submitBtn) {
+                                    submitBtn.click();
+                                }
                             }
                         }
                     });
@@ -435,31 +422,18 @@
                     layer.open({
                         id: 'organizationUnitEditLayer',
                         type: 2,
-                        title: '编辑机构 - ' + escapeHtml(currentOrg.title),
+                        title: '编辑机构 - ' + currentOrg.title,
                         content: urls.edit + '?id=' + encodeURIComponent(currentOrg.id),
                         area: ['520px', '420px'],
                         shadeClose: false,
                         btn: ['保存', '取消'],
                         yes: function (index, layero) {
-                            window.dialogResult = false;
-
-                            // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframeWin = window[layero.find('iframe')[0]['name']];
-                            var submitBtn = iframeWin && iframeWin.document
-                                ? iframeWin.document.getElementById('organizationUnitFormSubmit')
-                                : null;
-
-                            if (submitBtn) {
-                                submitBtn.click();
-                            } else {
-                                layer.msg('表单尚未加载完成，请稍后重试', { offset: '15px', icon: 2 });
-                            }
-                        },
-                        end: function () {
-                            if (window.dialogResult === true) {
-                                window.dialogResult = false;
-
-                                loadTree(true);
+                            var iframeWin = layero.find('iframe')[0].contentWindow;
+                            if (iframeWin && iframeWin.document) {
+                                var submitBtn = iframeWin.document.getElementById('organizationUnitFormSubmit');
+                                if (submitBtn) {
+                                    submitBtn.click();
+                                }
                             }
                         }
                     });
@@ -471,7 +445,7 @@
                         return;
                     }
 
-                    layer.confirm('确定删除机构「' + escapeHtml(currentOrg.title) + '」吗？其下级机构会一并删除。', { icon: 3, title: '提示' }, function (index) {
+                    layer.confirm('确定删除机构「' + currentOrg.title + '」吗？其下级机构会一并删除。', { icon: 3, title: '提示' }, function (index) {
                         layer.close(index);
                         var loading = layer.load(2, { shade: 0.1 });
 
@@ -513,31 +487,18 @@
                     layer.open({
                         id: 'organizationUnitPickerLayer',
                         type: 2,
-                        title: '添加' + modeTitle() + '到「' + escapeHtml(currentOrg.title) + '」',
+                        title: '添加' + modeTitle() + '到「' + currentOrg.title + '」',
                         content: urls.picker + '?id=' + encodeURIComponent(currentOrg.id) + '&mode=' + mode,
                         area: ['560px', '500px'],
                         shadeClose: false,
                         btn: ['保存', '取消'],
                         yes: function (index, layero) {
-                            window.dialogResult = false;
-
-                            // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframeWin = window[layero.find('iframe')[0]['name']];
-                            var submitBtn = iframeWin && iframeWin.document
-                                ? iframeWin.document.getElementById('organizationUnitPickerFormSubmit')
-                                : null;
-
-                            if (submitBtn) {
-                                submitBtn.click();
-                            } else {
-                                layer.msg('表单尚未加载完成，请稍后重试', { offset: '15px', icon: 2 });
-                            }
-                        },
-                        end: function () {
-                            if (window.dialogResult === true) {
-                                window.dialogResult = false;
-
-                                renderTable();
+                            var iframeWin = layero.find('iframe')[0].contentWindow;
+                            if (iframeWin && iframeWin.document) {
+                                var submitBtn = iframeWin.document.getElementById('organizationUnitPickerFormSubmit');
+                                if (submitBtn) {
+                                    submitBtn.click();
+                                }
                             }
                         }
                     });
@@ -601,9 +562,8 @@
                 }
             });
 
-            // 进入页面先把机构树拉出来；树渲染完成后会自动选中并填充右侧成员表
+            // 加载机构树并填充右侧
             loadTree(false);
         });
     </script>
-</body>
-</html>
+}

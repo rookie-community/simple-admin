@@ -1,85 +1,89 @@
-@model Admin.Web.Models.TenantIndexViewModel
+@inject IPermissionChecker PermissionChecker
 @{
     ViewData["Title"] = "租户管理";
-    Layout = null;
 
-    var area = new { area = "Admin" };
+    // 按钮权限
+    var permissions = new
+    {
+        Create = await PermissionChecker.IsGrantedAsync(TenantManagementPermissions.Tenants.Create),
+        Update = await PermissionChecker.IsGrantedAsync(TenantManagementPermissions.Tenants.Update),
+        Delete = await PermissionChecker.IsGrantedAsync(TenantManagementPermissions.Tenants.Delete),
+        ManageConnectionString = await PermissionChecker.IsGrantedAsync(TenantManagementPermissions.Tenants.ManageConnectionStrings)
+    };
 }
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="utf-8" />
-    <meta name="renderer" content="webkit" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>租户管理 - ADMIN-UI-PRO</title>
-    <link rel="shortcut icon" type="image/x-icon" href="~/lib/layui-admin/style/imgs/layui-logo.jpg" />
-    <link rel="stylesheet" href="~/lib/layui-admin/layui/css/layui.css" />
-    <link rel="stylesheet" href="~/lib/layui-admin/admin-ui/css/admin.css" />
-    <link rel="stylesheet" href="~/css/site.css" />
-</head>
-<body class="layui-fluid">
 
-    <div class="layui-card">
-        <div class="layui-form layui-card-header layuiadmin-card-header-auto">
-            <div class="layui-form-item">
-                <div class="layui-inline">
-                    <label class="layui-form-label">关键字</label>
-                    <div class="layui-input-inline">
-                        <input type="text" name="filter" class="layui-input" autocomplete="off"
-                               lay-affix="clear" placeholder="租户名称" />
-                    </div>
-                </div>
-                <div class="layui-inline">
-                    <button class="layui-btn" lay-submit lay-filter="tenantSearch">
-                        <i class="layui-icon layui-icon-search"></i> 搜索
-                    </button>
-                    <button type="button" class="layui-btn layui-btn-primary" data-type="reset">
-                        <i class="layui-icon layui-icon-refresh"></i> 重置
-                    </button>
+@* 检索条 *@
+<div class="layui-card">
+    <div class="layui-form layui-card-header layuiadmin-card-header-auto">
+        <div class="layui-form-item">
+            <div class="layui-inline">
+                <label class="layui-form-label">关键字</label>
+                <div class="layui-input-inline">
+                    <input type="text" name="filter" class="layui-input" placeholder="租户名称"
+                           autocomplete="off" lay-affix="clear" />
                 </div>
             </div>
-        </div>
-
-        <div class="layui-card-body">
-            <table id="tenantTable" lay-filter="tenantTable"></table>
+            <div class="layui-inline">
+                <button class="layui-btn" lay-submit lay-filter="tenantSearch">
+                    <i class="layui-icon layui-icon-search"></i> 搜索
+                </button>
+                <button type="button" class="layui-btn layui-btn-primary" data-type="reset">
+                    <i class="layui-icon layui-icon-refresh"></i> 重置
+                </button>
+            </div>
         </div>
     </div>
 
-    <script type="text/html" id="tenantTableToolbar">
-        @if (Model.CanCreate)
-        {
-            <button type="button" class="layui-btn layui-btn-sm" data-type="add">
-                <i class="layui-icon layui-icon-add-1"></i> 新增租户
-            </button>
-        }
-    </script>
+    <div class="layui-card-body">
+        <table id="tenantTable" lay-filter="tenantTable"></table>
+    </div>
+</div>
 
-    <script type="text/html" id="tenantRowToolbar">
-        <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="detail">
-            <i class="layui-icon layui-icon-form"></i> 查看
+@* 左上角工具条 *@
+<script type="text/html" id="tenantTableToolbar">
+    @if (permissions.Create)
+    {
+        <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" data-type="add">
+            <i class="layui-icon layui-icon-add-1"></i> 新增租户
+        </button>
+    }
+</script>
+
+@* 行内操作按钮 *@
+<script type="text/html" id="tenantRowToolbar">
+    <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="detail">
+        <i class="layui-icon layui-icon-form"></i> 查看
+    </a>
+    @if (permissions.Update)
+    {
+        <a class="layui-btn layui-btn-xs" lay-event="edit">
+            <i class="layui-icon layui-icon-edit"></i> 编辑
         </a>
-        @if (Model.CanUpdate)
-        {
-            <a class="layui-btn layui-btn-xs" lay-event="edit">
-                <i class="layui-icon layui-icon-edit"></i> 编辑
-            </a>
-        }
-        @if (Model.CanManageConnectionString)
-        {
-            <a class="layui-btn layui-btn-xs layui-btn-warm" lay-event="connection">
-                <i class="layui-icon layui-icon-engine"></i> 连接串
-            </a>
-        }
-        @if (Model.CanDelete)
-        {
-            <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="delete">
-                <i class="layui-icon layui-icon-delete"></i> 删除
-            </a>
-        }
-    </script>
+    }
+    @if (permissions.ManageConnectionString)
+    {
+        <a class="layui-btn layui-btn-xs layui-btn-warm" lay-event="connection">
+            <i class="layui-icon layui-icon-engine"></i> 连接串
+        </a>
+    }
+    @if (permissions.Delete)
+    {
+        <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="delete">
+            <i class="layui-icon layui-icon-delete"></i> 删除
+        </a>
+    }
+</script>
 
-    <script src="~/lib/layui-admin/layui/layui.js"></script>
+@* 单元格模板（laytpl） *@
+<script type="text/html" id="tenantConnectionTpl">
+    {{# if (d.hasConnectionString) { }}
+        <span class="layui-badge layui-bg-green">独立库</span>
+    {{# } else { }}
+        <span class="layui-badge layui-bg-gray">共享库</span>
+    {{# } }}
+</script>
+
+@section Scripts {
     <script>
         layui.config({
             base: '/lib/layui-admin/'
@@ -90,37 +94,16 @@
             var layer = layui.layer;
             var admin = layui.admin;
 
-            function escapeHtml(value) {
-                return String(value === null || value === undefined ? '' : value)
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/'/g, '&#39;');
-            }
-
-            // 主键为 Guid，列表里只展示前 8 位，完整值放在 title 上
-            function shortId(value) {
-                var text = value === null || value === undefined ? '' : String(value);
-                return '<span title="' + escapeHtml(text) + '">' + escapeHtml(text.substring(0, 8)) + '</span>';
-            }
+            var area = 'Admin';
 
             var urls = {
-                list: '@Url.Action("GetList", "Tenants", area)',
-                create: '@Url.Action("Create", "Tenants", area)',
-                edit: '@Url.Action("Edit", "Tenants", area)',
-                detail: '@Url.Action("Detail", "Tenants", area)',
-                del: '@Url.Action("Delete", "Tenants", area)',
-                connection: '@Url.Action("ConnectionString", "Tenants", area)',
-                saveConnection: '@Url.Action("SaveConnectionString", "Tenants", area)'
+                list: '/' + area + '/Tenants/GetList',
+                create: '/' + area + '/Tenants/Create',
+                edit: '/' + area + '/Tenants/Edit',
+                detail: '/' + area + '/Tenants/Detail',
+                del: '/' + area + '/Tenants/Delete',
+                connection: '/' + area + '/Tenants/ConnectionString'
             };
-
-            // 连接串状态：列表只回显「是否已配置」，真实连接串（含敏感信息）在详情页按权限查看
-            function connectionBadge(has) {
-                return has
-                    ? '<span class="layui-badge layui-bg-green">独立库</span>'
-                    : '<span class="layui-badge layui-bg-gray">共享库</span>';
-            }
 
             var tableIns = table.render({
                 elem: '#tenantTable',
@@ -128,9 +111,9 @@
                 url: urls.list,
                 method: 'get',
                 toolbar: '#tenantTableToolbar',
-                // 右侧工具栏：筛选列 / 导出 / 打印 三个默认图标
+                // 工具栏：默认图标
                 defaultToolbar: ['filter', 'exports', 'print'],
-                // layui 的 'full-N' 表示「视口高度 - N」，N 取表格顶部到视口顶部的距离加底部留白 45
+                // 表格高度自适应视口
                 height: 'full-' + (Math.ceil($('#tenantTable').offset().top) + 45),
                 page: true,
                 limit: 10,
@@ -138,13 +121,11 @@
                 cellMinWidth: 90,
                 text: { none: '暂无数据' },
                 cols: [[
-                    { field: 'name', title: '租户名称', minWidth: 220, sort: true, templet: function (d) { return escapeHtml(d.name); } },
-                    {
-                        field: 'hasConnectionString', title: '连接串', width: 130, align: 'center', templet: function (d) {
-                            return connectionBadge(d.hasConnectionString);
-                        }
-                    },
-                    { field: 'id', title: 'ID', width: 130, templet: function (d) { return shortId(d.id); } },
+                    { field: 'id', title: 'ID', minWidth: 300, hide: true },
+                    { field: 'name', title: '租户名称', minWidth: 220, sort: true },
+                    // 列表只回显是否已配置，连接串在详情页查看
+                    { field: 'hasConnectionString', title: '连接串', width: 130, align: 'center', templet: '#tenantConnectionTpl' },
+                    // 操作列需容纳四个按钮
                     { title: '操作', width: 320, align: 'center', fixed: 'right', toolbar: '#tenantRowToolbar' }
                 ]]
             });
@@ -154,7 +135,16 @@
                 return false;
             });
 
+            // 子页面保存成功回调
+            window.dialogEvents = {
+                onTenantSaved: function () {
+                    tableIns.reload();
+                }
+            };
+
+            // 操作分发
             var active = {
+                // 点击保存触发子页面提交
                 add: function () {
                     layer.open({
                         id: 'tenantsCreateLayer',
@@ -165,25 +155,12 @@
                         shadeClose: false,
                         btn: ['保存', '取消'],
                         yes: function (index, layero) {
-                            window.dialogResult = false;
-
-                            // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframeWin = window[layero.find('iframe')[0]['name']];
-                            var submitBtn = iframeWin && iframeWin.document
-                                ? iframeWin.document.getElementById('tenantFormSubmit')
-                                : null;
-
-                            if (submitBtn) {
-                                submitBtn.click();
-                            } else {
-                                layer.msg('表单尚未加载完成，请稍后重试', { offset: '15px', icon: 2 });
-                            }
-                        },
-                        end: function () {
-                            if (window.dialogResult === true) {
-                                window.dialogResult = false;
-
-                                tableIns.reload();
+                            var iframeWin = layero.find('iframe')[0].contentWindow;
+                            if (iframeWin && iframeWin.document) {
+                                var submitBtn = iframeWin.document.getElementById('tenantFormSubmit');
+                                if (submitBtn) {
+                                    submitBtn.click();
+                                }
                             }
                         }
                     });
@@ -193,31 +170,18 @@
                     layer.open({
                         id: 'tenantsEditLayer',
                         type: 2,
-                        title: '编辑租户 - ' + escapeHtml(row.name),
+                        title: '编辑租户 - ' + row.name,
                         content: urls.edit + '?id=' + encodeURIComponent(row.id),
                         area: ['520px', '320px'],
                         shadeClose: false,
                         btn: ['保存', '取消'],
                         yes: function (index, layero) {
-                            window.dialogResult = false;
-
-                            // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframeWin = window[layero.find('iframe')[0]['name']];
-                            var submitBtn = iframeWin && iframeWin.document
-                                ? iframeWin.document.getElementById('tenantFormSubmit')
-                                : null;
-
-                            if (submitBtn) {
-                                submitBtn.click();
-                            } else {
-                                layer.msg('表单尚未加载完成，请稍后重试', { offset: '15px', icon: 2 });
-                            }
-                        },
-                        end: function () {
-                            if (window.dialogResult === true) {
-                                window.dialogResult = false;
-
-                                tableIns.reload();
+                            var iframeWin = layero.find('iframe')[0].contentWindow;
+                            if (iframeWin && iframeWin.document) {
+                                var submitBtn = iframeWin.document.getElementById('tenantFormSubmit');
+                                if (submitBtn) {
+                                    submitBtn.click();
+                                }
                             }
                         }
                     });
@@ -226,7 +190,7 @@
                 detail: function (row) {
                     layer.open({
                         type: 2,
-                        title: '租户详情 - ' + escapeHtml(row.name),
+                        title: '租户详情 - ' + row.name,
                         content: urls.detail + '?id=' + encodeURIComponent(row.id),
                         area: ['600px', '420px'],
                         shadeClose: true,
@@ -237,61 +201,49 @@
                     });
                 },
 
-                // 连接串配置：以 iframe 表单页打开，父页面配置「保存 / 取消」
+                // 连接串配置
                 connection: function (row) {
                     layer.open({
                         id: 'tenantsConnectionLayer',
                         type: 2,
-                        title: '连接串 - ' + escapeHtml(row.name),
+                        title: '连接串 - ' + row.name,
                         content: urls.connection + '?id=' + encodeURIComponent(row.id),
                         area: ['640px', '380px'],
                         shadeClose: false,
                         btn: ['保存', '取消'],
                         yes: function (index, layero) {
-                            window.dialogResult = false;
-
-                            // 点「保存」时触发子页面里隐藏的提交按钮，校验与提交都在子页面内完成
-                            var iframeWin = window[layero.find('iframe')[0]['name']];
-                            var submitBtn = iframeWin && iframeWin.document
-                                ? iframeWin.document.getElementById('tenantConnectionFormSubmit')
-                                : null;
-
-                            if (submitBtn) {
-                                submitBtn.click();
-                            } else {
-                                layer.msg('表单尚未加载完成，请稍后重试', { offset: '15px', icon: 2 });
-                            }
-                        },
-                        end: function () {
-                            if (window.dialogResult === true) {
-                                window.dialogResult = false;
-
-                                tableIns.reload();
+                            var iframeWin = layero.find('iframe')[0].contentWindow;
+                            if (iframeWin && iframeWin.document) {
+                                var submitBtn = iframeWin.document.getElementById('tenantConnectionFormSubmit');
+                                if (submitBtn) {
+                                    submitBtn.click();
+                                }
                             }
                         }
                     });
                 },
 
                 delete: function (row) {
-                    layer.confirm('确定删除租户「' + escapeHtml(row.name) + '」吗？该租户及其独立数据库不会被物理删除。', { icon: 3, title: '提示' }, function (index) {
-                        layer.close(index);
-                        var loading = layer.load(2, { shade: 0.1 });
-
-                        admin.req({
-                            url: urls.del,
-                            type: 'POST',
-                            data: { id: row.id },
-                            traditional: true,
-                            done: function (res) {
-                                layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
-                                    tableIns.reload();
-                                });
-                            },
-                            complete: function () {
-                                layer.close(loading);
-                            }
+                    layer.confirm('确定删除租户「' + row.name + '」吗？该租户及其独立数据库不会被物理删除。',
+                        { icon: 3, title: '提示' },
+                        function (index) {
+                            layer.close(index);
+                            var loading = layer.load(2, { shade: 0.1 });
+                            admin.req({
+                                url: urls.del,
+                                type: 'POST',
+                                data: { id: row.id },
+                                traditional: true,
+                                done: function (res) {
+                                    layer.msg(res.msg || '操作成功', { offset: '15px', icon: 1, time: 1000 }, function () {
+                                        tableIns.reload();
+                                    });
+                                },
+                                complete: function () {
+                                    layer.close(loading);
+                                }
+                            });
                         });
-                    });
                 },
 
                 reset: function () {
@@ -302,7 +254,6 @@
 
             $(document).on('click', '[data-type]', function () {
                 var type = $(this).data('type');
-
                 return active[type] ? active[type].call(this) : '';
             });
 
@@ -311,5 +262,4 @@
             });
         });
     </script>
-</body>
-</html>
+}

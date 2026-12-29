@@ -3,7 +3,6 @@ using Admin.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Volo.Abp.AspNetCore.Mvc;
-using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.BackgroundJobs;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Linq;
@@ -28,26 +27,19 @@ public class BackgroundJobsController : AbpController
 {
     private readonly IRepository<BackgroundJobRecord, Guid> _jobRepository;
     private readonly IAsyncQueryableExecuter _asyncExecuter;
-    private readonly IPermissionChecker _permissionChecker;
 
     public BackgroundJobsController(
         IRepository<BackgroundJobRecord, Guid> jobRepository,
-        IAsyncQueryableExecuter asyncExecuter,
-        IPermissionChecker permissionChecker)
+        IAsyncQueryableExecuter asyncExecuter)
     {
         _jobRepository = jobRepository;
         _asyncExecuter = asyncExecuter;
-        _permissionChecker = permissionChecker;
     }
 
     /// <summary>作业队列列表页。</summary>
-    public async Task<IActionResult> Index()
+    public IActionResult Index()
     {
-        return View(new BackgroundJobIndexViewModel
-        {
-            CanRetry = await _permissionChecker.IsGrantedAsync(AdminPermissions.BackgroundJobActions.Retry),
-            CanDelete = await _permissionChecker.IsGrantedAsync(AdminPermissions.BackgroundJobActions.Delete)
-        });
+        return View();
     }
 
     /// <summary>
